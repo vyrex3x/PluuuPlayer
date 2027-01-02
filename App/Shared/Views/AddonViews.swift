@@ -92,10 +92,6 @@ struct AddonsView: View {
     var body: some View {
         Form {
             Section {
-                #if os(tvOS)
-                // Lange Adressen tippt am Fernseher niemand gern. Das geht am Handy.
-                PhoneEntry { await enter($0) }
-                #endif
                 AppTextField("Adresse des Add-ons", text: $address) { add(address) }
                     .autocorrectionDisabled()
                     #if os(iOS)
@@ -105,6 +101,10 @@ struct AddonsView: View {
                 if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill") }
                 if let done { Label(done, systemImage: "checkmark.circle.fill") }
                 Button(isLoading ? "Wird geprüft …" : "Hinzufügen") { add(address) }.disabled(isLoading)
+                #if os(tvOS)
+                // Lange Adressen tippt am Fernseher niemand gern. Das geht am Handy.
+                PhoneEntry { await enter($0) }
+                #endif
             } header: {
                 ListNote("Hinzufügen")
             } footer: {

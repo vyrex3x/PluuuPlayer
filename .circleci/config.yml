@@ -54,7 +54,7 @@ jobs:
       WARTEN: "6"
       # "1" spielt zusätzlich einen Film ab, das dauert drei Minuten länger.
       FILM: ""
-      PRUEFUNGEN: "testLongPressOnAPoster testFilterInAFolder testAreasOnTheLeft"
+      PRUEFUNGEN: "testBackInSettings testAreasOnTheLeft"
       NUR: << parameters.nur >>
     steps:
       - checkout
@@ -81,14 +81,14 @@ workflows:
       - bilder:
           name: Bilder Apple TV
           system: tvOS
-          nur: favorites:cartoon folder:cartoon playlist:cartoon movies:cartoon search:cartoon detail:cartoon
+          nur: addons:cartoon plugins:cartoon settings:cartoon
           filters:
             branches:
               only: [/bilder\/.*/, /tv\/.*/]
       - bilder:
           name: Bilder iPhone
           system: iOS
-          nur: favorites:cartoon folder:cartoon playlist:cartoon movies:cartoon search:cartoon series:cartoon
+          nur: addons:cartoon plugins:cartoon settings:cartoon addons:dark
           filters:
             branches:
               only: /bilder\/.*/
