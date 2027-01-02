@@ -137,7 +137,7 @@ Vorbild für die Bedienung ist Nuvio. Dessen Code steht unter GPL, deshalb ist n
 - **Adressen von Add-ons können Zugangsdaten enthalten.** Sie liegen nur im verschlüsselten Speicher, je Konto getrennt, die Oberfläche zeigt nur den Rechner. Nie in Protokolle schreiben. Das Token von Jellyfin geht nie an Add-ons oder Plugins, das prüfen Tests in allen drei Sprachen.
 - Stelle, gesehen und Favoriten von Add-on-Titeln merkt sich nur dieses Gerät (`AddonMark`). Sie laufen nicht auf anderen Geräten, nicht in der Watch Party und lassen sich nicht herunterladen.
 - Am Fernseher trägt man die Adresse am Handy ein (`SignInPage` mit `asks`).
-- Prüfen: `Scripts/demo_addon.py` spielt Add-on und Plugins nach (auch für den Emulator), `Scripts/cloud/addons-test.ps1`, im Emulator der Teil „Addons“. Der Motor von Apple lässt sich nur im Simulator prüfen: Ansicht `plugins`, dort muss „Zuletzt 1 Quelle“ stehen.
+- Prüfen: `Scripts/demo_addon.py` spielt Add-on und Plugins nach (auch für den Emulator), `Scripts/cloud/addons-test.ps1`, im Emulator der Teil „Addons“. Der Motor von Apple lässt sich nur im Simulator prüfen: Ansicht `plugins`, dort muss „Zuletzt 2 Quellen“ stehen.
 - **App Store:** Apple erlaubt Apps nicht, fremden Code nachzuladen und damit neue Funktionen zu bekommen. Plugins müssen dort vor einer Veröffentlichung vermutlich weg.
 
 ## Neue Versionen (0.19.0, alle Fassungen)
