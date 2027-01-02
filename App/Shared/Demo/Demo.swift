@@ -123,6 +123,7 @@ enum Demo {
 
     static let repoURL = "https://demo.example/plugins/manifest.json"
 
+    @MainActor
     private static func prepareAddons(_ app: AppModel) {
         let manifest = #"{"id":"demo","name":"Filmklassiker","version":"1.4.0","description":"Freie Filme aus Archiven.","types":["movie"],"resources":["catalog","meta","stream","subtitles"],"catalogs":[{"type":"movie","id":"alt","name":"Klassiker"}],"behaviorHints":{"configurable":true}}"#
         func plugin(_ id: String, _ name: String, _ about: String, isOn: Bool = true) -> String {
