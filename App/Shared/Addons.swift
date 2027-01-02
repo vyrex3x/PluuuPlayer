@@ -179,11 +179,14 @@ final class AddonCenter {
     #if DEBUG
     /// Beispielinhalte. Das Plugin läuft dabei wirklich, im Motor des Geräts.
     func showDemo(_ addon: InstalledAddon, _ repo: PluginRepo, script: String, _ item: JellyfinItem, _ shelves: [AddonShelf]) {
+        // Die Beispielansichten melden sich nicht an, sonst fehlte hier der Motor.
+        library = Self.makeLibrary()
         (installed, repos, library.installed, library.repos, lists, loadedAt) = ([addon], [repo], [], [repo], shelves, .now)
         for plugin in repo.plugins { library.remember(script, for: plugin.file) }
         Task {
             _ = try? await library.sources(for: item)
             reports = library.reports
+            print("Plugins: \(reports)")
         }
     }
     #endif

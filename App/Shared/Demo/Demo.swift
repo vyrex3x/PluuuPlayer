@@ -130,13 +130,15 @@ enum Demo {
             #"{"id":"\#(id)","name":"\#(name)","about":"\#(about)","file":"https://demo.example/plugins/\#(id).js","types":["movie","tv"],"languages":["de"],"isOn":\#(isOn)}"#
         }
         let list = #"{"url":"\#(repoURL)","name":"Demo-Plugins","version":"1.0","plugins":[\#(plugin("archiv", "Filmarchiv", "Sucht in freien Archiven")),\#(plugin("museum", "Kinemathek", "Alte Wochenschauen", isOn: false))]}"#
-        // Liest eine Seite, rechnet und wartet, so wie echte Plugins. Kommt „1 Quelle“ heraus, läuft der Motor.
+        // Liest eine Seite, rechnet, wartet und fragt im Netz, so wie echte Plugins. Kommen „2 Quellen“ heraus, läuft der Motor ganz.
         let script = """
         const cheerio = require('cheerio'), CryptoJS = require('crypto-js');
         module.exports.getStreams = async (id) => {
           await new Promise((done) => setTimeout(done, 30));
           const link = cheerio.load('<a href="/film/' + id + '">Film</a>')('a');
-          return CryptoJS.MD5('a').toString() === '0cc175b9c0f1b6a831c399e269772661' ? [{ name: link.text(), url: new URL(link.attr('href'), 'https://demo.example').href }] : [];
+          const found = CryptoJS.MD5('a').toString() === '0cc175b9c0f1b6a831c399e269772661' ? [{ name: link.text(), url: new URL(link.attr('href'), 'https://demo.example').href }] : [];
+          const answer = await fetch('https://v3-cinemeta.strem.io/manifest.json').then((page) => page.json()).catch(() => null);
+          return answer && answer.id ? [...found, { name: answer.name, url: 'https://demo.example/netz' }] : found;
         };
         """
         guard let addon = try? InstalledAddon(url: "https://demo.example/a/manifest.json", json: Data(manifest.utf8)), let repo = try? JSONDecoder().decode(PluginRepo.self, from: Data(list.utf8)),

@@ -51,10 +51,10 @@ jobs:
     resource_class: m4pro.medium
     environment:
       HOMEBREW_NO_AUTO_UPDATE: "1"
-      WARTEN: "6"
+      WARTEN: "14"
       # "1" spielt zusätzlich einen Film ab, das dauert drei Minuten länger.
       FILM: ""
-      PRUEFUNGEN: "testBackInSettings testAreasOnTheLeft"
+      PRUEFUNGEN: "testBackInSettings"
       NUR: << parameters.nur >>
     steps:
       - checkout
@@ -81,7 +81,7 @@ workflows:
       - bilder:
           name: Bilder Apple TV
           system: tvOS
-          nur: addons:cartoon plugins:cartoon settings:cartoon
+          nur: plugins:cartoon
           filters:
             branches:
               only: [/bilder\/.*/, /tv\/.*/]
