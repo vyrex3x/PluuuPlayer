@@ -66,7 +66,7 @@ data class PluginRepo(val url: String, val name: String, val version: String? = 
                 val id = entry.string("id") ?: return@mapNotNull null
                 Plugin(
                     id, entry.string("name") ?: id, entry.string("description"), entry.string("version"), file.toString(), entry.web("logo"), entry.texts("supportedTypes") ?: listOf("movie", "tv"), entry.texts("contentLanguage").orEmpty(),
-                    isOn = (entry.child("enabled") == null || entry.flag("enabled")) && "android" !in entry.texts("disabledPlatforms").orEmpty(),
+                    isOn = (entry.child("enabled") == null || entry.truth("enabled")) && "android" !in entry.texts("disabledPlatforms").orEmpty(),
                 )
             }.distinctBy { it.id }
             return if (found.isEmpty()) null else PluginRepo(url, json.string("name") ?: base.host, json.string("version"), found)
@@ -227,7 +227,7 @@ class QuickEngine(http: OkHttpClient = SharedHttp, private val stepTime: Long = 
             }.build()
             val response = http.newCall(request).await()
             val next = response.header("Location")?.takeIf { response.code in setOf(301, 302, 303, 307, 308) }?.let(url::resolve)
-            if (next != null && ask.flag("follows") && hop < 10) {
+            if (next != null && ask.truth("follows") && hop < 10) {
                 response.closeLater()
                 url = next
                 if (response.code == 303 || response.code < 303 && method == "POST") {

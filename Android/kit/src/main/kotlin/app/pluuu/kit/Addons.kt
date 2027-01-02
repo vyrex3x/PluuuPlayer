@@ -64,10 +64,10 @@ class AddonManifest(json: JsonElement?) {
     val catalogs: List<AddonCatalog>
 
     /** Hat eine eigene Seite zum Einstellen im Browser. */
-    val canConfigure: Boolean = json.child("behaviorHints").flag("configurable")
+    val canConfigure: Boolean = json.child("behaviorHints").truth("configurable")
 
     /** Läuft erst, nachdem jemand es dort eingestellt hat. Danach hat es eine neue Adresse. */
-    val mustConfigure: Boolean = json.child("behaviorHints").flag("configurationRequired")
+    val mustConfigure: Boolean = json.child("behaviorHints").truth("configurationRequired")
     private val resources: List<Resource>
 
     init {
@@ -82,7 +82,7 @@ class AddonManifest(json: JsonElement?) {
             val extra = entry.each("extra").filter { it.string("name") != null }
             AddonCatalog(
                 entry.string("type") ?: return@mapNotNull null, entry.string("id") ?: return@mapNotNull null, entry.string("name") ?: name,
-                extra.mapNotNull { it.string("name") } + entry.texts("extraSupported").orEmpty(), extra.filter { it.flag("isRequired") }.mapNotNull { it.string("name") } + entry.texts("extraRequired").orEmpty(),
+                extra.mapNotNull { it.string("name") } + entry.texts("extraSupported").orEmpty(), extra.filter { it.truth("isRequired") }.mapNotNull { it.string("name") } + entry.texts("extraRequired").orEmpty(),
             )
         }
     }
@@ -282,10 +282,10 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
             val id = video.string("id") ?: return@mapIndexedNotNull null
             val released = video.string("released")
             if (released != null && released.length >= 10 && released.take(10) > today) return@mapIndexedNotNull null
-            val season = video.whole("season") ?: 1
+            val season = video.integer("season") ?: 1
             JellyfinItem(
-                id = Key(key.type, key.meta, id).id, type = "Episode", name = video.string("name") ?: video.string("title") ?: "Folge ${video.whole("episode") ?: (place + 1)}",
-                indexNumber = video.whole("episode") ?: video.whole("number") ?: (place + 1), parentIndexNumber = season, overview = video.string("overview") ?: video.string("description"),
+                id = Key(key.type, key.meta, id).id, type = "Episode", name = video.string("name") ?: video.string("title") ?: "Folge ${video.integer("episode") ?: (place + 1)}",
+                indexNumber = video.integer("episode") ?: video.integer("number") ?: (place + 1), parentIndexNumber = season, overview = video.string("overview") ?: video.string("description"),
                 seriesId = title.id, seriesName = series.name, seasonId = title.copy(season = season).id, runTimeTicks = length(video.string("runtime"))?.let(Ticks::from) ?: series.runTimeTicks,
                 imageTags = video.web("thumbnail")?.let { mapOf("Primary" to it) }, seriesPrimaryImageTag = series.imageTags?.get("Primary"), parentBackdropItemId = series.backdropImageTags?.let { title.id },
                 parentBackdropImageTags = series.backdropImageTags, productionYear = released?.take(4)?.toIntOrNull(), tags = series.tags,
@@ -428,7 +428,7 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
             val series = metaOf(key.title)
             val entry = series.each("videos").firstOrNull { it.string("id") == key.video }
             return sources(key.type, key.video, null, entry) {
-                val (show, season, number) = Triple(tmdb(key, series), entry.whole("season"), entry.whole("episode") ?: entry.whole("number"))
+                val (show, season, number) = Triple(tmdb(key, series), entry.integer("season"), entry.integer("episode") ?: entry.integer("number"))
                 if (show == null || season == null || number == null) null else PluginAsk(show, false, season, number)
             }
         }
@@ -600,8 +600,8 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
 internal fun JsonElement?.asText(): String? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull && (it.isString || it.content.toDoubleOrNull() != null) }?.content?.ifEmpty { null }
 internal fun JsonElement?.child(name: String): JsonElement? = (this as? JsonObject)?.get(name)?.takeIf { it !is JsonNull }
 internal fun JsonElement?.string(name: String): String? = child(name).asText()
-internal fun JsonElement?.whole(name: String): Int? = string(name)?.toIntOrNull()
-internal fun JsonElement?.flag(name: String): Boolean = (child(name) as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
+internal fun JsonElement?.integer(name: String): Int? = string(name)?.toIntOrNull()
+internal fun JsonElement?.truth(name: String): Boolean = (child(name) as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
 internal fun JsonElement?.texts(name: String): List<String>? = (child(name) as? JsonArray)?.mapNotNull { it.asText() }
 internal fun JsonElement?.each(name: String): List<JsonElement> = (child(name) as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
 
