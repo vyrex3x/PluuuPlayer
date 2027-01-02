@@ -254,7 +254,7 @@ def trackers():
     """Neben jeder Anmeldung steht ein QR-Code, den eine Kamera lesen kann."""
     area("Einstellungen")
     d.key("DPAD_RIGHT")
-    walk("DPAD_DOWN", "Tracker", 25)
+    walk("DPAD_DOWN", "Tracker", 32)
     d.key("DPAD_CENTER")
     d.find("Omniphile", 10)
     walk("DPAD_DOWN", "AniList", 6)

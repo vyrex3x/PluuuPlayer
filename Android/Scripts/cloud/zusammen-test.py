@@ -90,7 +90,7 @@ def area(name):
 def reach(wanted):
     """Bringt die Auswahl am Fernseher zu etwas, das zu sehen ist. Die Richtung ergibt sich daraus, wo beides steht."""
     seen, stuck = [], False
-    for _ in range(26):
+    for _ in range(34):
         nodes = d.nodes()
         exact = any(node["text"] == wanted for node in nodes)
         goal = next((node for node in nodes if (node["text"] == wanted if exact else node["text"].startswith(wanted))), None)
