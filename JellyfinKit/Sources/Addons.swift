@@ -427,8 +427,10 @@ public final class AddonLibrary: @unchecked Sendable {
             ])
             if let item { found.append(marked(item)) }
         }
-        func rank(_ item: JellyfinItem) -> (Int, Int) { (item.parentIndexNumber == 0 ? .max : item.parentIndexNumber ?? 1, item.indexNumber ?? 0) }
-        return found.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+        func rank(_ entry: (offset: Int, element: JellyfinItem)) -> (Int, Int, Int) {
+            (entry.element.parentIndexNumber == 0 ? Int.max : entry.element.parentIndexNumber ?? 1, entry.element.indexNumber ?? 0, entry.offset)
+        }
+        return found.enumerated().sorted { rank($0) < rank($1) }.map(\.element)
     }
 
     private func seasons(of key: Key, _ episodes: [JellyfinItem]) -> [JellyfinItem] {
