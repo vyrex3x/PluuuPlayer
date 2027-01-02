@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs;../../../JellyfinKit/*.cs;../../../TrackerKit/*.cs" />
+    <PackageReference Include="Jint" Version="4.20.1" />
   </ItemGroup>
 </Project>

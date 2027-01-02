@@ -35,7 +35,9 @@ try {
         Test-Name 'Das Add-on steht in der Liste' '^Demo-Add-on$'
         Use-App 'set:Adresse des Add-ons=http://127.0.0.1:8094/plugins/manifest.json' 'click:Hinzufügen' 'wait:2500' "shot:$Output\h2 Eingetragen.png"
         Test-Name 'Die Plugins auch' '^Demo-Plugins$'
-        Test-That 'Die Adresse steht nicht lesbar auf der Festplatte' (-not (Get-ChildItem $data -Recurse -File | Where-Object { $_.Extension -ne '.geheim' } | Select-String '8094/demo' -SimpleMatch -Quiet))
+        $open = @(Get-ChildItem $data -Recurse -File | Where-Object { Select-String -LiteralPath $_.FullName -Pattern '8094/demo' -SimpleMatch -Quiet } | ForEach-Object FullName)
+        $open
+        Test-That 'Die Adresse steht nicht lesbar auf der Festplatte' (-not $open.Count)
         Use-App 'click:Demo-Add-on' 'wait:1500' "shot:$Output\h3 Add-on.png"
         Test-Name 'Seine Seite zeigt, was es liefert' 'Quellen'
         Use-App 'click:Zurück' 'wait:800' 'click:Demo-Plugins' 'wait:1500' "shot:$Output\h4 Plugins.png"
@@ -65,20 +67,20 @@ try {
     }
 
     Test-Part 'Plugin' {
-        Use-App 'click:Start' 'wait:1500' 'click:Suche' 'wait:1000' 'set:Suche nach=papierboote' 'wait:3500' 'click:Papierboote, 2024' 'wait:2000' 'click:Abspielen' 'wait:5000' 'click:Plugin 720p' 'wait:7000' "shot:$Output\h10 Plugin.png"
+        Use-App 'click:Start' 'wait:1500' 'click:Suche' 'wait:800' 'click:Suche' 'wait:800' 'set:Suche nach=papierboote' 'wait:3500' 'click:Papierboote, 2024' 'wait:2000' 'click:Abspielen' 'wait:5000' 'click:Plugin 720p' 'wait:7000' "shot:$Output\h10 Plugin.png"
         Test-That 'Der Link aus dem Plugin läuft' (@(Get-Asked | Where-Object { $_.Weg -eq '/datei/plugin.mkv' -and $_.Kopf.'x-demo' -eq 'ja' }).Count -gt 0)
         Use-App 'key:Escape' 'wait:2500'
     }
 
     Test-Part 'Serie' {
-        Use-App 'click:Start' 'wait:1500' 'click:Suche' 'wait:1000' 'set:Suche nach=leuchtturm' 'wait:3500' 'click:Die Leuchtturmwärter, 2025' 'wait:3000' "shot:$Output\h11 Serie.png"
+        Use-App 'click:Start' 'wait:1500' 'click:Suche' 'wait:800' 'click:Suche' 'wait:800' 'set:Suche nach=leuchtturm' 'wait:3500' 'click:Die Leuchtturmwärter, 2025' 'wait:3000' "shot:$Output\h11 Serie.png"
         Test-Name 'Staffeln sind da' '^Staffel 2$'
         Test-Name 'Folgen auch' 'Nacht 3' 'alle'
         Test-That 'Noch nicht Erschienenes fehlt' (-not @((Get-Names 'alle') -match 'Nacht 4').Count)
     }
 
     Test-Part 'Torrent' {
-        Use-App 'click:Suche' 'wait:1000' 'set:Suche nach=nur als' 'wait:3500' 'click:Nur als Torrent, 2023' 'wait:2000' 'click:Abspielen' 'wait:5000'
+        Use-App 'click:Suche' 'wait:800' 'click:Suche' 'wait:800' 'set:Suche nach=nur als' 'wait:3500' 'click:Nur als Torrent, 2023' 'wait:2000' 'click:Abspielen' 'wait:5000'
         # Das Plugin findet trotzdem etwas.
         Test-Name 'Statt Torrents kommt der direkte Link' '(?i)plugin|pause'  'alle'
         Use-App 'key:Escape' 'wait:2000'
