@@ -62,6 +62,10 @@ struct SearchView: View {
     @State private var globalFailure: String?
     @State private var globalFor = ""
 
+    // Treffer aus Add-ons, nur wenn welche eingetragen sind
+    @State private var added: [JellyfinItem] = []
+    @State private var addedFor = ""
+
     private static let prompt = "Filme, Serien, Schauspieler, Genres"
     private var usesOwnKeyboard: Bool { app.settings.values.usesOwnKeyboard && AppTextField.isOffered }
     /// Was der Katalog kennt und nicht schon als Treffer aus der Bibliothek dasteht.
@@ -112,6 +116,38 @@ struct SearchView: View {
         }
     }
 
+    private func searchAddons() async {
+        let query = query
+        guard !app.addons.isEmpty, !query.isEmpty else { return }
+        try? await Task.sleep(for: .milliseconds(450))
+        guard !Task.isCancelled else { return }
+        let found = await app.addons.search(query)
+        if !Task.isCancelled { (added, addedFor) = (found, query) }
+    }
+
+    private var addedItems: [JellyfinItem] {
+        guard !app.addons.isEmpty, addedFor == query else { return [] }
+        return added.filter { item in
+            switch app.searchScope {
+            case .movies: item.kind == .movie && !item.isAnime
+            case .series: item.kind == .series && !item.isAnime
+            case .anime: item.isAnime
+            default: true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var addonRow: some View {
+        if !app.addons.isEmpty, !query.isEmpty {
+            if addedFor != query {
+                if !app.catalog.isOn || globalFor == query { ProgressView().frame(maxWidth: .infinity) }
+            } else if !addedItems.isEmpty {
+                AddonRowView(client: client, shelf: AddonShelf(id: "suche", title: "Aus deinen Add-ons", items: addedItems)).padding(.horizontal, -16)
+            }
+        }
+    }
+
     /// Treffer im gewählten Bereich. nil zeigt alles.
     private var shown: [JellyfinItem] {
         guard let scope = app.searchScope else { return hits }
@@ -138,9 +174,11 @@ struct SearchView: View {
                 } else if showsAllHits {
                     grid(shown)
                     globalRow
+                    addonRow
                 } else {
                     suggestions
                     globalRow
+                    addonRow
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -150,7 +188,8 @@ struct SearchView: View {
         .overlay {
             if let failure, !query.isEmpty, hits.isEmpty {
                 FailureView(message: failure) { Task { await search() } }
-            } else if !query.isEmpty, finishedQuery == query, shown.isEmpty, people.isEmpty || app.searchScope != nil, !app.catalog.isOn || (globalFor == query && globalFailure == nil && globalItems.isEmpty) {
+            } else if !query.isEmpty, finishedQuery == query, shown.isEmpty, people.isEmpty || app.searchScope != nil, !app.catalog.isOn || (globalFor == query && globalFailure == nil && globalItems.isEmpty),
+                      app.addons.isEmpty || (addedFor == query && addedItems.isEmpty) {
                 MascotMessage(title: theme.style.spec.words.empty, message: app.searchScope.map { "Zu „\(query)“ gibt es unter „\($0.title)“ nichts." } ?? "Zu „\(query)“ gibt es auf dem Server nichts.") {
                     if let correction {
                         Button("Meintest du „\(correction)“?") { term = correction }.buttonStyle(.themedProminent)
@@ -169,6 +208,7 @@ struct SearchView: View {
         .onChange(of: term) { showsAllHits = false }
         .task(id: query) { await search() }
         .task(id: query) { await searchGlobally() }
+        .task(id: query) { await searchAddons() }
         .task { await app.titles.open(client) }
         .task { if ideas.isEmpty { ideas = await loadIdeas() } }
         #if os(iOS)
@@ -268,7 +308,7 @@ struct SearchView: View {
                 .buttonStyle(SquishButtonStyle())
             }
             .themedPanel()
-        } else if finishedQuery != query, failure == nil, !app.catalog.isOn {
+        } else if finishedQuery != query, failure == nil, !app.catalog.isOn, app.addons.isEmpty {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
         }
         genreChips(app.titles.genres.filter { $0.localizedStandardContains(query) }, title: "Genres")

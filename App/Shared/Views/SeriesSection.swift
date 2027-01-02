@@ -38,7 +38,7 @@ struct SeriesSection: View {
                 if seasons.count > 1 { seasonButtons }
                 if let shown = episodes[selected.id], !shown.isEmpty { playedButton(selected, shown) }
                 #if os(iOS)
-                if let shown = episodes[selected.id] { SeasonDownloadButton(title: selected.title, episodes: shown) }
+                if let shown = episodes[selected.id], !AddonLibrary.owns(selected.id) { SeasonDownloadButton(title: selected.title, episodes: shown) }
                 #endif
                 if let shown = episodes[selected.id] {
                     LazyVStack(spacing: 14) {
@@ -190,7 +190,7 @@ private struct EpisodeRow: View {
                 }
                 .accessibilityLabel("Infos zu \(title)")
                 #if os(iOS)
-                DownloadButton(item: episode, isCompact: true)
+                if !AddonLibrary.owns(episode.id) { DownloadButton(item: episode, isCompact: true) }
                 #endif
             }
         }

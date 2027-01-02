@@ -175,15 +175,18 @@ struct PlayerControls: View {
         if playback.item?.kind == .episode { tabs.insert((.episodes, "list.bullet"), at: 0) }
         if playback.isAnime, playback.item?.kind != .channel { tabs.insert((.characters, "person.2.fill"), at: playback.item?.kind == .episode ? 1 : 0) }
         return ScrollView(.horizontal) { HStack(spacing: 4) {
-            Button {
-                touched()
-                showsDevices = true
-            } label: {
-                Label("Auf anderem Gerät", systemImage: "tv.and.mediabox.fill").font(.system(.footnote, weight: .heavy)).lineLimit(1)
-                    .padding(.horizontal, 8).frame(minHeight: 40).contentShape(Rectangle())
+            // Titel aus Add-ons kennt der Server nicht, andere Geräte fänden sie dort nicht.
+            if !AddonLibrary.owns(playback.item?.id) {
+                Button {
+                    touched()
+                    showsDevices = true
+                } label: {
+                    Label("Auf anderem Gerät", systemImage: "tv.and.mediabox.fill").font(.system(.footnote, weight: .heavy)).lineLimit(1)
+                        .padding(.horizontal, 8).frame(minHeight: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(SquishButtonStyle())
+                .accessibilityLabel("Auf einem anderen Gerät weiterschauen")
             }
-            .buttonStyle(SquishButtonStyle())
-            .accessibilityLabel("Auf einem anderen Gerät weiterschauen")
             ForEach(tabs, id: \.0) { tab, symbol in
                 Button {
                     touched()

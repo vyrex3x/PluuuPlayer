@@ -76,6 +76,8 @@ extension RootView {
         case .wishes: NavigationStack { WishesView(client: client).navigationDestination(for: WishItem.self) { WishDetailView(client: client, item: $0) } }
         case .wish: NavigationStack { WishDetailView(client: client, item: Demo.wishes[2]) }
         case .wishConnect: NavigationStack { WishConnectView() }
+        case .addons: NavigationStack { AddonsView() }
+        case .plugins: NavigationStack { PluginsView(url: Demo.repoURL) }
         case .keyboard: DemoKeyboard()
         case .panelEpisodes, .panelChapters, .panelInfo, .panelCharacters, .panelSource, .panelChannels, .panelGuide:
             if let playback = app.playback { DemoPanel(playback: playback, client: client) }
@@ -283,6 +285,7 @@ struct MainView: View {
             .navigationDestination(for: DiscoverList.self) { DiscoverListView(client: client, list: $0) }
             .navigationDestination(for: DiscoverItem.self) { DiscoverDetailView(client: client, item: $0) }
             .navigationDestination(for: CatalogLink.self) { CatalogDetailView(link: $0) }
+            .navigationDestination(for: AddonShelf.self) { AddonListView(client: client, shelf: $0) }
             .navigationDestination(for: CatalogList.self) { CatalogListView(list: $0) }
             .navigationDestination(for: WishList.self) { WishListView(client: client, list: $0) }
             .navigationDestination(for: WishItem.self) { WishDetailView(client: client, item: $0) }

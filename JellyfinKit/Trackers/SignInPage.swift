@@ -18,15 +18,18 @@ public actor SignInPage {
     private let appLink: String
     /// Prüft den Text und meldet, was nicht stimmt. nil: angenommen.
     private let accept: @Sendable (String) async -> String?
+    /// Statt einer Anmeldung nur ein Feld für einen Text, zum Beispiel die Adresse eines Add-ons. Darin steht, was gefragt ist.
+    private let asks: String?
     private var tries = 0
 
-    public init(service: String, deviceName: String, authorize: String? = nil, signIn: String?, appLink: String, code: String? = nil, accept: @escaping @Sendable (String) async -> String?) {
+    public init(service: String, deviceName: String, authorize: String? = nil, signIn: String?, appLink: String, code: String? = nil, asks: String? = nil, accept: @escaping @Sendable (String) async -> String?) {
         self.code = code ?? String(format: "%04d", Int.random(in: 0 ..< 10_000))
         self.service = service
         self.deviceName = deviceName
         self.authorize = authorize
         self.signIn = signIn
         self.appLink = appLink
+        self.asks = asks
         self.accept = accept
     }
 
@@ -68,8 +71,9 @@ public actor SignInPage {
         guard let sent = values["text"], !sent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return Self.answer(200, steps("")) }
         var problem: String? = "Das ist nicht der ganze Text. Kopiere alles, was \(service) anzeigt."
         let isCallback = sent.range(of: "(^|&)code=", options: .regularExpression) != nil && sent.contains("state=")
-        if let text = isCallback ? sent : Self.token(in: sent) { problem = await accept(text) }
+        if let text = asks != nil ? sent.trimmingCharacters(in: .whitespacesAndNewlines) : isCallback ? sent : Self.token(in: sent) { problem = await accept(text) }
         if let problem { return Self.answer(200, steps(problem)) }
+        if asks != nil { return Self.answer(200, page("<h2>Fertig</h2><p>Auf „\(Self.safe(deviceName))“ eingetragen. Du kannst diese Seite schließen oder noch etwas hinzufügen.</p>" + field)) }
         return Self.answer(200, page("<h2>Fertig</h2><p>„\(Self.safe(deviceName))“ ist jetzt bei \(service) angemeldet. Du kannst diese Seite schließen.</p>"))
     }
 
@@ -86,7 +90,12 @@ public actor SignInPage {
         page("<p>Gib den Code ein, der auf dem Fernseher steht.</p>\(note(problem))<form><input name=code inputmode=numeric maxlength=4 autofocus autocomplete=off><button>Weiter</button></form>")
     }
 
+    private var field: String {
+        "<form method=post><input type=hidden name=code value=\(code)><textarea name=text rows=4 placeholder=\"\(Self.safe(asks ?? ""))\"></textarea><button>An den Fernseher schicken</button></form>"
+    }
+
     private func steps(_ problem: String) -> String {
+        if asks != nil { return page(note(problem) + field) }
         let app = "<a class=second href=\"\(Self.safe(appLink))\">In Pluuu Player öffnen</a>"
         let main = way.map { "<p>Melde dich an, danach ist der Apple TV von selbst verbunden.</p><a href=\"\(Self.safe($0))\">Bei \(service) anmelden</a>" } ?? ""
         guard let signIn else { return page("\(note(problem))\(main)<p class=small>Oder mit Pluuu Player auf diesem Handy, angemeldet am selben Jellyfin-Server:</p>\(app)") }

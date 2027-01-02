@@ -13,6 +13,10 @@ struct SourcePicker: View {
     @State private var resolution: String?
     @State private var failure: String?
     @State private var attempt = 0
+    /// Add-ons brauchen oft viele Sekunden, deshalb nur auf Wunsch.
+    @State private var isAsking = false
+    @State private var hasAsked = false
+    @State private var note: String?
 
     var body: some View {
         NavigationStack {
@@ -27,6 +31,11 @@ struct SourcePicker: View {
                     } else if let versions {
                         if resolutions.count > 1 { filter }
                         list(versions.filter { resolution == nil || VersionInfo($0).resolution == resolution })
+                        if let note { Label(note, systemImage: "info.circle").font(.callout.bold()) }
+                        if !hasAsked, request.purpose == .play, request.device == nil, app.addons.hasSources, !versions.contains(where: { AddonLibrary.ownsFile($0.id) }) {
+                            Button { askAddons() } label: { Label(isAsking ? "Add-ons werden gefragt …" : "Auch in Add-ons suchen", systemImage: "magnifyingglass") }
+                                .buttonStyle(.themed).disabled(isAsking)
+                        }
                     } else {
                         HStack(spacing: 12) {
                             ProgressView()
@@ -64,6 +73,17 @@ struct SourcePicker: View {
             }
         } catch {
             if !error.isCancellation { failure = error.localizedDescription }
+        }
+    }
+
+    private func askAddons() {
+        isAsking = true
+        Task {
+            do {
+                let found = try await client.addonFiles(of: request.item)
+                withAnimation { versions = (versions ?? []) + found }
+            } catch { if !error.isCancellation { note = error.localizedDescription } }
+            (isAsking, hasAsked) = (false, true)
         }
     }
 

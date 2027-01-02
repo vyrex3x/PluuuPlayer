@@ -129,7 +129,8 @@ struct ItemDetailView: View {
             QualityMenu()
             MarkButtons(item: shown)
             #if os(iOS)
-            DownloadButton(item: shown)
+            // Titel aus Add-ons gibt es nur als Stream.
+            if !AddonLibrary.owns(shown.id) { DownloadButton(item: shown) }
             #endif
             TrailerButton(item: shown)
         }

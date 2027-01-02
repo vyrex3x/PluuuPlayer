@@ -107,6 +107,7 @@ final class AppModel {
     let wishes = WishCenter()
     let catalog = CatalogCenter()
     let updates = UpdateCenter()
+    let addons = AddonCenter()
     /// Suche nach einer Quelle, die gerade zu sehen ist.
     var catalogSearch: CatalogSearch?
     let party: PartyCenter
@@ -129,6 +130,7 @@ final class AppModel {
             client = watched(JellyfinClient(baseURL: saved.baseURL, info: clientInfo, credentials: saved.credentials))
             serverName = saved.serverName
         }
+        addons.language = { [settings] in settings.values.subtitleLanguage }
         wishes.client = { [weak self] in self?.client }
         catalog.client = { [weak self] in self?.client }
         catalog.found = { [weak self] in self?.playFound($0, isChecked: $1) }
@@ -392,7 +394,7 @@ final class AppModel {
     /// Lässt den Film auf einem anderen Gerät weiterlaufen, an derselben Stelle.
     func handOver(to device: RemoteDevice) {
         guard let item = playback?.item, let position = playback?.position else { return }
-        let version = item.kind == .channel ? nil : playback?.plan?.source.id
+        let source = playback?.plan?.source.id, version = item.kind == .channel || AddonLibrary.ownsFile(source) ? nil : source
         connect.choose(device)
         connect.play(item, from: item.kind == .channel ? 0 : position, version: version)
         playRequest = nil
@@ -511,6 +513,7 @@ final class AppModel {
         forgetLibrary()
         wishes.forget()
         client = nil
+        _ = addons.attach(to: nil)
         catalog.restart()
         serverName = ""
         openConnection()
@@ -538,6 +541,7 @@ final class AppModel {
     private func watched(_ client: JellyfinClient) -> JellyfinClient {
         var client = client
         client.refused = { [weak self] in Task { @MainActor in self?.checkSession() } }
+        client.addons = addons.attach(to: client)
         return client
     }
 
@@ -660,6 +664,8 @@ final class AppModel {
         // Wer selbst etwas auswählt, will die zufällige Reihenfolge nicht mehr.
         playback?.mix = nil
         let item = resume.apply(to: item)
+        // Andere Geräte fragen den Server nach dem Titel, und der kennt ihn nicht.
+        if AddonLibrary.owns(item.id), connect.target != nil || party.isActive { return say("Titel aus Add-ons laufen nur auf diesem Gerät. Trenne dafür erst die Verbindung.") }
         // Verbunden mit einem anderen Gerät läuft der Titel dort, in einer Watch Party bei allen zugleich.
         let start = fromBeginning ? 0 : item.resumeSeconds
         if let device = connect.target { return play(item, on: device, fromBeginning: fromBeginning) }
@@ -729,7 +735,7 @@ final class AppModel {
             #endif
             if device != nil { return send(found.first, for: request) }
             let owner = found.first?.owner
-            playRequest = PlayRequest(item: owner ?? item, fromBeginning: fromBeginning, versionID: owner == nil ? nil : found.first?.id, isPatient: catalog.isOn && found.first?.isUnchecked == true)
+            playRequest = PlayRequest(item: owner ?? item, fromBeginning: fromBeginning, versionID: owner == nil && !AddonLibrary.ownsFile(found.first?.id) ? nil : found.first?.id, isPatient: catalog.isOn && found.first?.isUnchecked == true && !AddonLibrary.ownsFile(found.first?.id))
         }
     }
 
@@ -745,7 +751,7 @@ final class AppModel {
             sourceRequest = nil
             return send(version, for: request)
         }
-        chosenRequest = PlayRequest(item: version?.owner ?? request.item, fromBeginning: request.fromBeginning, versionID: version?.id, isPatient: catalog.isOn && version?.isUnchecked == true)
+        chosenRequest = PlayRequest(item: version?.owner ?? request.item, fromBeginning: request.fromBeginning, versionID: version?.id, isPatient: catalog.isOn && version?.isUnchecked == true && !AddonLibrary.ownsFile(version?.id))
         sourceRequest = nil
     }
 
@@ -753,6 +759,7 @@ final class AppModel {
     private func send(_ version: JellyfinMediaSource?, for request: SourceRequest) {
         // Wer inzwischen ein anderes Gerät gewählt oder die Verbindung getrennt hat, meint diesen Auftrag nicht mehr.
         guard let device = request.device, connect.target?.isSame(as: device) == true else { return }
+        if AddonLibrary.ownsFile(version?.id) { return say("Quellen aus Add-ons laufen nur auf diesem Gerät.") }
         // Läuft diese Quelle dort schon, soll der Film nicht neu beginnen.
         if request.isRunning, version == nil || version?.id == request.playing { return }
         let start = request.isRunning ? connect.position() : request.fromBeginning ? 0 : request.item.resumeSeconds

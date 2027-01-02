@@ -45,6 +45,8 @@ public struct JellyfinClient: Sendable {
     let session: URLSession
     /// Der Server hat das Token abgelehnt. Kommt von irgendeinem Thread. Ob die Anmeldung wirklich vorbei ist, sagt `isSignedOut`.
     public var refused: (@Sendable () -> Void)?
+    /// Beantwortet alles zu Titeln aus Add-ons, ohne den Server zu fragen.
+    public var addons: AddonLibrary?
 
     public init(baseURL: URL, info: ClientInfo, credentials: Credentials? = nil, session: URLSession = .shared) {
         self.baseURL = baseURL
@@ -521,7 +523,9 @@ public struct JellyfinClient: Sendable {
     }
 
     func imageURL(itemId: String, type: String, tag: String, width: Int) -> URL {
-        url("/Items/\(itemId)/Images/\(type)", query: [
+        // Bei Add-ons steht dort gleich die Adresse des Bildes.
+        if AddonLibrary.owns(itemId), let picture = URL(string: tag) { return picture }
+        return url("/Items/\(itemId)/Images/\(type)", query: [
             URLQueryItem(name: "tag", value: tag),
             URLQueryItem(name: "maxWidth", value: String(width)),
             // Kaum sichtbarer Unterschied zu 90, aber deutlich weniger Daten.
@@ -639,6 +643,12 @@ public struct JellyfinClient: Sendable {
     }
 
     private func perform(_ request: URLRequest) async throws -> Data {
+        if let addons, let url = request.url, let whole = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            var base = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)?.percentEncodedPath ?? ""
+            while base.hasSuffix("/") { base.removeLast() }
+            let path = String(whole.percentEncodedPath.dropFirst(base.count))
+            if let answer = try await addons.respond(request.httpMethod ?? "GET", path, query: whole.queryItems ?? [], body: request.httpBody) { return answer }
+        }
         let (data, response) = try await session.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200 ..< 300: return data

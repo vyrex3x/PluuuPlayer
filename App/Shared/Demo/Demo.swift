@@ -13,7 +13,7 @@ enum Demo {
         case characters, character, together, remote, remoteSource, recordings, program
         case trackerCode, trackerPhone, loginCode
         case wishes, wish, wishConnect, panelEpisodes, panelChapters, panelInfo, panelCharacters, panelSource
-        case panelChannels, panelGuide, keyboard, favorites, folder, playlist
+        case panelChannels, panelGuide, keyboard, favorites, folder, playlist, addons, plugins
 
         var area: AppArea {
             switch self {
@@ -112,12 +112,35 @@ enum Demo {
     static func prepare(_ app: AppModel) {
         app.characters.showDemo(characters)
         if screen != .wishConnect { app.wishes.showDemo(wishes) }
+        if screen == .addons || screen == .plugins { prepareAddons(app) }
         if screen == .panelChannels || screen == .panelGuide {
             app.playback?.showDemo(try! JellyfinItem(demoJSON: DemoServer.channels[0].json))
         } else if panelTab != nil { app.playback?.showDemo(screen == .panelEpisodes ? episode : movie, chapters: chapters, client: app.client) }
         guard screen == .remote || screen == .remoteSource || screen == .together, let devices = try? JellyfinClient.demoDevices(DemoServer.devices) else { return }
         app.connect.showDemo(devices, target: screen == .together ? nil : devices[0], report: report)
         if screen == .together { app.party.showDemo(code: "K7M2P", members: ["Nela", "Theo", "Jonas"]) }
+    }
+
+    static let repoURL = "https://demo.example/plugins/manifest.json"
+
+    private static func prepareAddons(_ app: AppModel) {
+        let manifest = #"{"id":"demo","name":"Filmklassiker","version":"1.4.0","description":"Freie Filme aus Archiven.","types":["movie"],"resources":["catalog","meta","stream","subtitles"],"catalogs":[{"type":"movie","id":"alt","name":"Klassiker"}],"behaviorHints":{"configurable":true}}"#
+        func plugin(_ id: String, _ name: String, _ about: String, isOn: Bool = true) -> String {
+            #"{"id":"\#(id)","name":"\#(name)","about":"\#(about)","file":"https://demo.example/plugins/\#(id).js","types":["movie","tv"],"languages":["de"],"isOn":\#(isOn)}"#
+        }
+        let list = #"{"url":"\#(repoURL)","name":"Demo-Plugins","version":"1.0","plugins":[\#(plugin("archiv", "Filmarchiv", "Sucht in freien Archiven")),\#(plugin("museum", "Kinemathek", "Alte Wochenschauen", isOn: false))]}"#
+        // Liest eine Seite, rechnet und wartet, so wie echte Plugins. Kommt „1 Quelle“ heraus, läuft der Motor.
+        let script = """
+        const cheerio = require('cheerio'), CryptoJS = require('crypto-js');
+        module.exports.getStreams = async (id) => {
+          await new Promise((done) => setTimeout(done, 30));
+          const link = cheerio.load('<a href="/film/' + id + '">Film</a>')('a');
+          return CryptoJS.MD5('a').toString() === '0cc175b9c0f1b6a831c399e269772661' ? [{ name: link.text(), url: new URL(link.attr('href'), 'https://demo.example').href }] : [];
+        };
+        """
+        guard let addon = try? InstalledAddon(url: "https://demo.example/a/manifest.json", json: Data(manifest.utf8)), let repo = try? JSONDecoder().decode(PluginRepo.self, from: Data(list.utf8)),
+              let item = try? JellyfinItem(demoJSON: #"{"Id":"x","Name":"Film","Type":"Movie","ProviderIds":{"Imdb":"tt1","Tmdb":"603"}}"#) else { return }
+        app.addons.showDemo(addon, repo, script: script, item, [AddonShelf(id: "demo", title: "Klassiker · Filme", items: [movie, anime])])
     }
 
     private static var report: RemoteReport {

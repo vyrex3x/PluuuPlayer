@@ -98,11 +98,19 @@ extension JellyfinClient {
             let own = try await versions(of: item.id)
             if !own.isEmpty { return own }
         } catch JellyfinError.notPlayable(let reason) {
-            let other = await filesElsewhere(of: item)
+            let other = AddonLibrary.owns(item.id) ? [] : await filesElsewhere(of: item)
             if other.isEmpty { throw JellyfinError.notPlayable(reason) }
             return other
         }
-        return await filesElsewhere(of: item)
+        return AddonLibrary.owns(item.id) ? [] : await filesElsewhere(of: item)
+    }
+
+    /// Quellen aus Add-ons zu einem Titel aus Jellyfin.
+    public func addonFiles(of item: JellyfinItem) async throws -> [JellyfinMediaSource] {
+        guard let addons else { return [] }
+        let whole = item.providerIds == nil ? try await self.item(item.id) : item
+        guard item.kind == .episode, let seriesId = item.seriesId else { return try await addons.sources(for: whole) }
+        return try await addons.sources(for: whole, series: self.item(seriesId))
     }
 
     private func filesElsewhere(of item: JellyfinItem) async -> [JellyfinMediaSource] {
@@ -113,6 +121,8 @@ extension JellyfinClient {
                 found.append(version)
             }
         }
+        // Liegt nirgends eine Datei, helfen vielleicht die Add-ons.
+        if found.isEmpty, addons?.hasSources == true { return (try? await addonFiles(of: item)) ?? [] }
         return found
     }
 

@@ -219,7 +219,10 @@ extension JellyfinClient {
             headers: own
         )
         let transcode = source.transcodingUrl.flatMap { url(serverPath: $0) }.map { StreamCandidate(method: .transcode, url: $0, headers: own) }
-        let ways: [StreamCandidate?] = if !source.isLive {
+        let ways: [StreamCandidate?] = if AddonLibrary.ownsFile(source.id) {
+            // Eine Quelle aus einem Add-on kennt der Server nicht.
+            [remote]
+        } else if !source.isLive {
             [remote, server, transcode]
         } else if remote?.isPlaylist == true {
             // Playlisten reicht der Server nur ohne ihren Inhalt durch.
@@ -251,7 +254,9 @@ extension JellyfinClient {
     private func remoteCandidate(_ source: JellyfinMediaSource) -> StreamCandidate? {
         guard source.protocol == "Http", let path = source.path, let url = URL(string: path),
               let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
-              let host = url.host?.lowercased(), !["localhost", "127.0.0.1", "::1", "[::1]"].contains(host),
+              let host = url.host?.lowercased(),
+              // „localhost“ meint den Server selbst. Ein Add-on darf dagegen auf diesem Gerät laufen.
+              AddonLibrary.ownsFile(source.id) || !["localhost", "127.0.0.1", "::1", "[::1]"].contains(host),
               // Einen geteilten Sender nennt der Server unter seiner inneren Adresse, von außen ist sie nicht zu erreichen.
               // Der Weg über den Server führt zum selben Strom.
               !path.lowercased().contains("/livetv/livestreamfiles/")
@@ -315,7 +320,7 @@ extension JellyfinClient {
     ) -> PlaybackReport {
         PlaybackReport(
             itemId: plan.itemId,
-            mediaSourceId: plan.source.id,
+            mediaSourceId: AddonLibrary.ownsFile(plan.source.id) ? nil : plan.source.id,
             playSessionId: plan.playSessionId,
             liveStreamId: plan.source.liveStreamId,
             playMethod: method.reportName,

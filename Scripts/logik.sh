@@ -17,7 +17,7 @@ let package = Package(
 )
 EOF
 for file in Discover Trackers Resume Library/LiveModel Library/Category Library/DiskCache Library/TitleIndex Player/TimeFormat Player/StartWatch \
-  Together/Party Together/Connect Together/Recordings Together/Characters Wishes OfflineProgress ReportLine Catalog; do
+  Together/Party Together/Connect Together/Recordings Together/Characters Wishes OfflineProgress ReportLine Catalog Addons; do
   # Netzwerk liegt auf Linux in einem eigenen Modul, SwiftUI und Apples Frameworks gibt es dort nicht.
   { echo 'import FoundationNetworking'; grep -vE '^import (SwiftUI|UIKit)$' "$root/App/Shared/$file.swift"; } > "$work/Sources/Logik/$(basename "$file").swift"
 done

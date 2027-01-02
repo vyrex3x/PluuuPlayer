@@ -53,6 +53,7 @@ struct HomeView: View {
                 #endif
                 ForEach(shelves) { ShelfRow(client: client, shelf: $0) }
                 ForEach(catalogRows) { shelf in CatalogRowView(title: shelf.title, items: shelf.items, list: CatalogList(title: shelf.title, row: shelf.id)) }
+                if rows != nil { ForEach(app.addons.shelves) { AddonRowView(client: client, shelf: $0) } }
                 if rows != nil, !isComplete {
                     ProgressView().frame(maxWidth: .infinity).padding()
                 }
@@ -69,12 +70,13 @@ struct HomeView: View {
                 FailureView(message: failure) { Task { await load() } }
             } else if rows == nil {
                 BusyMascot()
-            } else if isComplete, shelves.isEmpty, catalogRows.isEmpty {
+            } else if isComplete, shelves.isEmpty, catalogRows.isEmpty, app.addons.shelves.isEmpty {
                 MascotMessage(title: theme.style.spec.words.empty, message: "Auf dem Server gibt es noch keine Filme oder Serien.")
             }
         }
         .task(id: app.libraryVersion) { await load() }
         .task(id: app.catalog.isOn) { await app.catalog.load() }
+        .task(id: app.libraryVersion) { await app.addons.load() }
         .task(id: app.catalog.isOn ? app.libraryVersion : -1) { await loadFavorites() }
         .task(id: ResumeState(version: app.libraryVersion, services: app.resume.services)) {
             await app.resume.load(client, version: app.libraryVersion)
@@ -84,6 +86,7 @@ struct HomeView: View {
         .refreshable {
             await load()
             await app.resume.load(client, version: app.libraryVersion, isForced: true)
+            await app.addons.load(isForced: true)
         }
         #endif
     }

@@ -52,7 +52,7 @@ final class PlaybackController: ObservableObject {
     /// Alle Quellen des Titels. Ist eine gewählt, nennt der Server beim Abspielen nur noch diese, die ganze Liste steht dann in den Angaben zum Titel.
     var versions: [JellyfinMediaSource] {
         let offered = plan?.versions ?? [], all = details?.mediaSources ?? []
-        return all.count > offered.count ? all : offered
+        return !AddonLibrary.ownsFile(plan?.source.id) && all.count > offered.count ? all : offered
     }
     /// Kapitel vom Server, sonst aus der Datei. Gibt es keine, stehen hier feste Abschnitte.
     @Published private(set) var chapters: [Chapter] = []
@@ -1180,6 +1180,7 @@ final class PlaybackController: ObservableObject {
         guard hasReportedStart, let plan, let client, let method = active?.method else { return }
         reports.update { [weak self] in
             guard let self, hasReportedStart, self.plan?.playSessionId == plan.playSessionId else { return }
+            client.addons?.measured(plan.itemId, seconds: duration)
             try await client.reportProgress(plan, method: method, seconds: reportedPosition, isPaused: engine.state == .paused, volume: volume, isMuted: isMuted)
         }
     }
@@ -1220,6 +1221,7 @@ final class PlaybackController: ObservableObject {
         guard hasReportedStart, let plan, let client, let method = active?.method else { return }
         hasReportedStart = false
         let position = reportedPosition
+        client.addons?.measured(plan.itemId, seconds: duration)
         let revision = method == .local ? item.flatMap { offline?.remember(position, of: duration, for: $0, client: client) } : nil
         let sent = reports.send { try await client.reportStop(plan, method: method, seconds: position) }
         released = Task { [weak self] in

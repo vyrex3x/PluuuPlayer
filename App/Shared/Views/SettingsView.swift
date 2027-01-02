@@ -223,6 +223,17 @@ struct SettingsView: View {
             .themedRows()
 
             Section {
+                NavigationLink { AddonsView() } label: {
+                    LabeledContent { Text(app.addons.names).lineLimit(1) } label: { Label("Add-ons und Plugins", systemImage: "puzzlepiece.extension.fill").font(.headline) }
+                }
+            } header: {
+                ListNote("Erweiterungen")
+            } footer: {
+                ListNote("Add-ons im Format von Stremio bringen eigene Listen, Beschreibungen, Quellen und Untertitel mit. Plugins im Format von Nuvio suchen nur nach Quellen.")
+            }
+            .themedRows()
+
+            Section {
                 NavigationLink { SongSettingsView() } label: {
                     Label("Liederkennung", systemImage: "music.note").font(.headline)
                 }
@@ -324,6 +335,7 @@ private struct LicensesView: View {
             name: "LibTrueHD", license: "MIT und Apache-2.0",
             source: "github.com/superuser404notfound/LibTrueHD"
         ),
+        Component(name: "cheerio und crypto-js", license: "MIT, mit Teilen unter BSD-2-Clause, für Plugins", source: "github.com/cheeriojs/cheerio"),
         Component(name: "Anime4K", license: "MIT, © 2019–2021 bloc97", source: "github.com/bloc97/Anime4K"),
     ]
 
