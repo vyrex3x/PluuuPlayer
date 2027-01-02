@@ -1311,14 +1311,14 @@ def addons_home():
     d.shot("83 Startseite")
 
 
-def addons_search(text, title):
+def addons_search(text, title, button="Abspielen"):
     d.tap("Suche", last=True)
     d.type(0, text)
     d.find("Aus deinen Add-ons", 25)
     d.key("BACK")
     d.shot("84 Suche")
     d.tap(title)
-    d.find("Abspielen", 20)
+    d.find(button, 20)
 
 
 def addons_play():
@@ -1359,8 +1359,7 @@ def addons_series():
     d.stop()
     d.start()
     d.find("Weiter geht's!", 40)
-    addons_search("leuchtturm", "Die Leuchtturmwärter, 2025")
-    d.find("Staffel 2", 20)
+    addons_search("leuchtturm", "Die Leuchtturmwärter, 2025", "Staffel 2")
     d.shot("89 Serie")
     reveal("3. Nacht 3")
     assert not any("Nacht 4" in text for text in d.texts()), "Eine Folge steht da, die es noch gar nicht gibt."

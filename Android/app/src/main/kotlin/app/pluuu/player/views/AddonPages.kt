@@ -148,14 +148,14 @@ internal fun AddonsPage() {
             "Füge die Adresse eines Add-ons für Stremio oder eines Verzeichnisses mit Plugins für Nuvio ein. Sie endet auf „manifest.json“, auch „stremio://“ und Seiten bei GitHub gehen. " +
                 "Was sie liefern, bestimmt, wer sie anbietet. Nimm nur welche, denen du vertraust.",
         ) {
-            // Lange Adressen tippt am Fernseher niemand gern. Das geht am Handy.
-            if (LocalIsTv.current) PhoneEntry { text -> withContext(Dispatchers.Main) { enter(text) } }
             Box(Modifier.padding(12.dp, 8.dp)) {
                 Field(address, "Adresse des Add-ons", Modifier.fillMaxWidth(), KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done, autoCorrectEnabled = false), { add(address.text.toString()) }, hasClear = true)
             }
             problem?.let { MessageRow(Symbols.Warning, it) }
             done?.let { MessageRow(Symbols.CheckCircle, it) }
             Box(Modifier.padding(12.dp, 8.dp)) { ThemedButton(if (isLoading) "Wird geprüft …" else "Hinzufügen", { add(address.text.toString()) }, isProminent = true, symbol = Symbols.Plus, isEnabled = !isLoading) }
+            // Lange Adressen tippt am Fernseher niemand gern. Das geht am Handy. Der Code steht unter dem Feld, denn die Auswahl springt dorthin und schöbe ihn sonst aus dem Bild.
+            if (LocalIsTv.current) PhoneEntry { text -> withContext(Dispatchers.Main) { enter(text) } }
         }
         if (app.addons.installed.isNotEmpty()) Section("Deine Add-ons", "Weiter oben heißt: Seine Listen und Quellen stehen zuerst.") {
             for (addon in app.addons.installed) LinkRow(Symbols.Layers, addon.manifest.name, note = if (addon.isOn) addon.manifest.offers else "Ausgeschaltet") { open(Route.Settings(SettingsPage.Addon(addon.url))) }
