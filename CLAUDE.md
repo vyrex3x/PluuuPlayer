@@ -3,7 +3,11 @@
 Jellyfin-Player für iPhone, iPad und Apple TV (Swift/SwiftUI), dazu Windows (C#) und Android/Fire TV (Kotlin). Aufbau und Formate stehen in `README.md`,
 `Windows/README.md` und auf dem Branch `android` in `Android/README.md`.
 
-## Hier geht es weiter (Stand 31.12.2026)
+## Hier geht es weiter (Stand 2.1.2027)
+**0.24.0 (`versionCode` 240, 2.1.2027):** Add-ons im Format von Stremio und Plugins im Format von Nuvio, in allen drei Fassungen. Aufbau, Regeln und Prüfungen in `Windows/README.md` unter „Add-ons und Plugins“. Nuvio ist GPL, nur die Formate sind übernommen.
+Nicht dabei: Torrents, eigene Einstellungen von Plugins, Abgleich zwischen Geräten. Mit echten fremden Plugins nicht geprüft, nur mit nachgespielten.
+Geprüft in der Cloud: Windows mit Fenster (`addons-test.ps1`), Android im Emulator (Teil „Addons“, Handy und Fernseher), Apple-Logik auf Linux, der Motor von Apple nur im Simulator. Echt gefragt wurde bisher nur Cinemeta.
+**Pull Request 5 „Samsung TV“** stammt nicht von Claude, Herkunft offen. Nicht anfassen.
 **0.22.0 (`versionCode` 220, 2.1.2027):** 4K beim Verkleinern und ehrliche Anzeige, nächste Folge vorbereitet, Knopf „Auf anderem Gerät“ auf iPhone und iPad, Puffer in Minuten statt Megabyte, Qualität für unterwegs. Regeln in `Windows/README.md`.
 Die Suche der Erweiterung verzeiht Tippfehler und wirft bei „Cars 3“ keine Filme mehr weg. Mit Zustimmung des Nutzers am 2.1.2027 auf seinem Server eingespielt, alter Stand daneben als `pluuu_entdecken.py.vor-suche`.
 **Tastatur am Fire TV (Meldung vom 2.1.2027):** Mit `showKeyboardOnFocus = false` verbindet Compose die Gerätetastatur nicht mit dem Feld, sie ging auf und nichts kam an. `input text` im Emulator umgeht das, Textfelder deshalb immer mit Tasten prüfen. Am Fernseher ist jetzt die Tastatur der App Standard (`ownKeyboard`).

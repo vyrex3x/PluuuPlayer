@@ -124,6 +124,22 @@ Kern in `Extras` (C#, Kotlin, Swift, gleiche Tests). Die Ideen stammen aus dem V
 - **Sprache:** Ist keine Tonsprache gewählt, gilt mit Schalter Deutsch.
 - Prüfungen: `Server/test_entdecken.py`, `CatalogTests.cs`, `CatalogTest.kt` (zweimal), `Proben.swift`. Zum Ausprobieren startet `Server/probe.py` Beispielserver und Erweiterung.
 
+## Add-ons und Plugins (0.24.0, alle Fassungen)
+Vorbild für die Bedienung ist Nuvio. Dessen Code steht unter GPL, deshalb ist nichts davon übernommen, nur die offenen Formate. Mitgeliefert oder empfohlen wird keine Quelle, vorgeschlagen sind nur Cinemeta und OpenSubtitles vom Team hinter Stremio.
+- **Add-ons (Format von Stremio):** `AddonLibrary` (`JellyfinKit/Addons.cs`, `Addons.kt`, `Addons.swift`) antwortet wie ein kleiner Jellyfin-Server. `JellyfinClient` schickt jede Anfrage, in der eine Kennung mit „addon-“ steckt, dorthin statt ins Netz.
+  Dadurch laufen Titel aus Add-ons ohne eigene Seiten durch Filmseite, Quellenauswahl, Player, nächste Folge und Tracker. Die Kennung enthält Art, Nummer und Folge, sie gilt deshalb auch nach einem Neustart. Bei solchen Titeln steht in `ImageTags` gleich die Adresse des Bildes.
+- **Quellen** haben eine Kennung mit „addonfile-“. So eine gilt auch für Titel aus Jellyfin (Knopf „Auch in Add-ons suchen“, oder von selbst, wenn Jellyfin keine Datei hat), erkannt an der Nummer bei IMDb. Jellyfin bekommt diese Kennung nie, aber die Stelle im Film.
+- **Nur direkte Links.** Torrents (`infoHash`) und Links für den Browser lässt die App weg und sagt das auch.
+- **Plugins (Format von Nuvio):** ein Verzeichnis (`scrapers`) nennt Skripte mit `getStreams(tmdbId, "movie" | "tv", Staffel, Folge)`. Die Umgebung dafür ist in allen Fassungen dieselbe Datei `Plugins/plugin-laufzeit.js`, gebaut mit `Plugins/bauen.sh` aus `laufzeit.js`.
+  **Nach jeder Änderung in alle drei Fassungen kopieren** (`kit/src/main/resources`, `App/Shared`). Motor: Jint (Windows), QuickJS (Android), JavaScriptCore (Apple). Ein Skript kann nur rechnen und im Netz fragen, nicht im Heimnetz (außer es kommt selbst von dort). Je Suche 25 Sekunden für alle zusammen.
+  Eigene Einstellungen der Plugins (`hasSettings`) kennt die App noch nicht.
+- Plugins brauchen die Nummer bei TMDB. Sie kommt aus Jellyfin oder aus `moviedb_id` eines Add-ons, zum Beispiel Cinemeta. Ohne sie werden sie nicht gefragt.
+- **Adressen von Add-ons können Zugangsdaten enthalten.** Sie liegen nur im verschlüsselten Speicher, je Konto getrennt, die Oberfläche zeigt nur den Rechner. Nie in Protokolle schreiben. Das Token von Jellyfin geht nie an Add-ons oder Plugins, das prüfen Tests in allen drei Sprachen.
+- Stelle, gesehen und Favoriten von Add-on-Titeln merkt sich nur dieses Gerät (`AddonMark`). Sie laufen nicht auf anderen Geräten, nicht in der Watch Party und lassen sich nicht herunterladen.
+- Am Fernseher trägt man die Adresse am Handy ein (`SignInPage` mit `asks`).
+- Prüfen: `Scripts/demo_addon.py` spielt Add-on und Plugins nach (auch für den Emulator), `Scripts/cloud/addons-test.ps1`, im Emulator der Teil „Addons“. Der Motor von Apple lässt sich nur im Simulator prüfen: Ansicht `plugins`, dort muss „Zuletzt 1 Quelle“ stehen.
+- **App Store:** Apple erlaubt Apps nicht, fremden Code nachzuladen und damit neue Funktionen zu bekommen. Plugins müssen dort vor einer Veröffentlichung vermutlich weg.
+
 ## Neue Versionen (0.19.0, alle Fassungen)
 - Quelle ist immer das neueste Release bei GitHub (`releases/latest`). Dorthin geht keine Anmeldung und nichts über den Nutzer.
 - Windows (`Core/Updates.cs`): Velopack liest `releases.win.json`, lädt das `.nupkg` und startet nach Zustimmung neu. Beide Dateien müssen im Release liegen.
