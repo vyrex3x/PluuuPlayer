@@ -88,7 +88,7 @@ public sealed class PlaybackController
         catch (Exception error) when (error is JellyfinException or OperationCanceledException) { }
     }
     /// <summary>Alle Quellen des Titels. Ist eine gewählt, nennt der Server beim Abspielen nur noch diese, die ganze Liste steht dann in den Angaben zum Titel.</summary>
-    public IReadOnlyList<JellyfinMediaSource> Versions => Details?.MediaSources is { } all && all.Count > (Plan?.Versions.Count ?? 0) ? all : Plan?.Versions ?? [];
+    public IReadOnlyList<JellyfinMediaSource> Versions => AddonLibrary.OwnsFile(Plan?.Source.Id) ? Plan!.Versions : Details?.MediaSources is { } all && all.Count > (Plan?.Versions.Count ?? 0) ? all : Plan?.Versions ?? [];
     /// <summary>Kapitel vom Server, sonst aus der Datei. Gibt es keine, stehen hier feste Abschnitte.</summary>
     public IReadOnlyList<Chapter> Chapters { get; private set; } = [];
     public bool HasChapters { get; private set; }
@@ -1389,6 +1389,7 @@ public sealed class PlaybackController
     private void ReportNow()
     {
         if (!_hasReportedStart || Plan is not { } plan) return;
+        _client?.Addons?.Measured(plan.ItemId, Duration);
         _reports.Update(() => !_hasReportedStart || !ReferenceEquals(plan, Plan) || Active is not { } active || _client is not { } client ? Task.CompletedTask
             : client.ReportProgress(plan, active.Method, Position, new PlayerState(IsPaused, (int)Volume, IsMuted)));
     }
@@ -1441,6 +1442,7 @@ public sealed class PlaybackController
         if (!_hasReportedStart || Plan is not { } plan || _client is not { } client || Active is not { } active) return;
         _hasReportedStart = false;
         var position = IsFinished ? Duration : Position;
+        client.Addons?.Measured(plan.ItemId, Duration);
         var revision = active.Method == StreamMethod.Local && Item is { } item ? Offline?.Remember(position, Duration, item, client) : null;
         Reported = Send();
 

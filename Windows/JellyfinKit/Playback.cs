@@ -217,7 +217,8 @@ public sealed partial class JellyfinClient
             // Sender, die nicht als Playlist kommen, holt der Server nur einmal ab und verteilt sie. Viele Anbieter erlauben keine zweite
             // Verbindung, deshalb ist der direkte Weg dort nur die Notlösung. Playlisten reicht der Server dagegen nur ohne ihren Inhalt durch.
             ? remote?.IsPlaylist == true ? [remote, transcode, server] : [server, transcode, remote]
-            : [remote, server, transcode];
+            // Eine Quelle aus einem Add-on kennt der Server nicht.
+            : AddonLibrary.OwnsFile(source.Id) ? [remote] : [remote, server, transcode];
 
         var wantsTranscode = options.ForcesTranscode || !options.Quality.Fits(source)
             || options.ServerConvertsDts && source.MainAudio?.Codec?.ToLowerInvariant() is "dts" or "dca";
@@ -237,7 +238,9 @@ public sealed partial class JellyfinClient
     private StreamCandidate? RemoteCandidate(JellyfinMediaSource source)
     {
         if (source.Protocol != "Http" || !Uri.TryCreate(source.Path, UriKind.Absolute, out var url)
-            || url.Scheme is not ("http" or "https") || url.IsLoopback) return null;
+            || url.Scheme is not ("http" or "https")
+            // „localhost“ meint den Server selbst. Ein Add-on darf dagegen auf diesem PC laufen.
+            || url.IsLoopback && !AddonLibrary.OwnsFile(source.Id)) return null;
         // Einen geteilten Sender nennt der Server unter seiner inneren Adresse, von außen ist sie nicht zu erreichen. Der Weg über den Server führt zum selben Strom.
         if (url.AbsolutePath.Contains("/LiveTv/LiveStreamFiles/", StringComparison.OrdinalIgnoreCase)) return null;
         var headers = (source.RequiredHttpHeaders ?? []).Where(header => header.Value is not null)
@@ -268,6 +271,6 @@ public sealed partial class JellyfinClient
         body: new PlaybackReport(itemId, mediaSourceId, null, null, "DirectPlay", Ticks.From(seconds), IsPaused: true));
 
     private static PlaybackReport Report(PlaybackPlan plan, StreamMethod method, double seconds, bool isPaused) => new(
-        plan.ItemId, plan.Source.Id, plan.PlaySessionId, plan.Source.LiveStreamId,
+        plan.ItemId, AddonLibrary.OwnsFile(plan.Source.Id) ? null : plan.Source.Id, plan.PlaySessionId, plan.Source.LiveStreamId,
         method == StreamMethod.Transcode ? "Transcode" : "DirectPlay", Ticks.From(seconds), isPaused);
 }

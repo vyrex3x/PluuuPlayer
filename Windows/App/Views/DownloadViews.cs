@@ -218,6 +218,8 @@ internal sealed class DownloadButton(JellyfinItem item, bool isCompact = false) 
     {
         var download = AppModel.Shared.Downloads[item.Id];
         _shown = State(download);
+        // Titel aus Add-ons gibt es nur als Stream.
+        IsVisible = !AddonLibrary.Owns(item.Id);
         Control content = download?.State switch
         {
             null => Ui.Icon(Symbols.DownloadLine, isCompact ? 24 : 22),
@@ -258,6 +260,7 @@ internal sealed class SeasonDownloadButton(string title, IReadOnlyList<JellyfinI
     {
         var missing = Missing;
         _shown = missing.Count;
+        IsVisible = episodes.Count == 0 || !AddonLibrary.Owns(episodes[0].Id);
         return new ThemedButton("Staffel laden", false, () => MainWindow.Of(this)?.Ask(
             $"{title} laden?", $"Qualität: {AppModel.Shared.Settings.DownloadQuality.SeasonTitle()}. Das kannst du in den Einstellungen ändern.",
             missing.Count == 1 ? "1 Folge laden" : $"{missing.Count} Folgen laden", () =>

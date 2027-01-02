@@ -102,14 +102,21 @@ public sealed partial class JellyfinClient
             if (await Versions(item.Id) is { Count: > 0 } own) return own;
         }
         catch (JellyfinException error) when (error.IsNotPlayable) { failure = error; }
+        if (AddonLibrary.Owns(item.Id)) return failure is null ? [] : throw failure;
         List<JellyfinMediaSource> found = [];
         foreach (var other in (await Twins(item)).Take(4))
         {
             try { found.AddRange((await Versions(other.Id)).Select(version => version with { Owner = other })); }
             catch (JellyfinException) { }
         }
+        // Liegt nirgends eine Datei, helfen vielleicht die Add-ons.
+        if (found.Count == 0 && Addons?.HasSources == true && await Try(() => AddonFiles(item)) is { } extra) found = extra;
         return found.Count == 0 && failure is not null ? throw failure : found;
     }
+
+    /// <summary>Quellen aus Add-ons zu einem Titel aus Jellyfin.</summary>
+    public async Task<List<JellyfinMediaSource>> AddonFiles(JellyfinItem item) => Addons is not { } addons ? []
+        : await addons.Sources(item.ProviderIds is null ? await Item(item.Id) : item, item is { Kind: ItemKind.Episode, SeriesId: { } series } ? await Item(series) : null);
 
     /// <summary>Derselbe Film oder dieselbe Folge, wenn sie auf dem Server noch einmal vorkommt.</summary>
     private async Task<List<JellyfinItem>> Twins(JellyfinItem item)

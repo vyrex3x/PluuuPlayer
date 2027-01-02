@@ -71,6 +71,7 @@ jobs:
         include:
           - { name: Speicher messen, test: speicher-test.ps1, result: windows-speicher }
           - { name: Erkunden, test: erkunden-test.ps1, result: windows-erkunden }
+          - { name: Add-ons und Plugins, test: addons-test.ps1, result: windows-addons }
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1

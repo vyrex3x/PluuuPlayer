@@ -75,6 +75,22 @@ internal sealed class SourcePicker : View
         AppModel.Shared.Choose(version, _request);
     }
 
+    private bool _isAsking, _hasAsked;
+    private string? _addonNote;
+
+    /// <summary>Nur auf Wunsch, denn Add-ons brauchen oft viele Sekunden.</summary>
+    private bool CanAskAddons => !_hasAsked && !_request.IsDownload && _request.Device is null && AppModel.Shared.Addons.HasSources && _versions?.Any(version => AddonLibrary.OwnsFile(version.Id)) != true;
+
+    private async void AskAddons()
+    {
+        _isAsking = true;
+        Refresh();
+        try { _versions = [.. _versions ?? [], .. await _client.AddonFiles(_request.Item)]; }
+        catch (JellyfinException error) { _addonNote = error.Message; }
+        (_isAsking, _hasAsked) = (false, true);
+        Refresh();
+    }
+
     private string? Playing => _request.IsRunning ? _request.Device?.PlayState?.MediaSourceId : null;
 
     protected override Control Build()
@@ -104,9 +120,11 @@ internal sealed class SourcePicker : View
                     _resolution = value;
                     Refresh();
                 }))),
+                _addonNote is null ? null : Ui.Label(Symbols.Info, _addonNote),
                 Ui.Column(16, shown.Select(version => new SquishButton(new ThemedPanel(Ui.Columns("*,Auto", 14, new VersionRow(version),
                     Ui.Icon(_request.IsDownload ? Symbols.Download : version.Id is { } id && id == Playing ? Symbols.Check : _request.Device is null ? Symbols.PlayCircleFill : Symbols.Cast, 38, Colors.Accent.Brush))), () => Choose(version), 1.01)
-                    .Named(new VersionInfo(version).Title, showsTip: false))));
+                    .Named(new VersionInfo(version).Title, showsTip: false))),
+                CanAskAddons ? new ThemedButton(_isAsking ? "Add-ons werden gefragt …" : "Auch in Add-ons suchen", false, AskAddons, Symbols.Search) { IsEnabled = !_isAsking }.Align(HorizontalAlignment.Center) : null);
         }
         var picture = new RemoteImage(_client.BackdropUrl(item, 1920) ?? _client.ImageUrl(item, ImageShape.Poster, 400), showsFigure: false) { Opacity = 0.25 };
         var close = new SquishButton(Ui.Icon(Symbols.Close, 24).Center().Margin(10, 10, 10, 10), _close).Named("Schließen").Align(HorizontalAlignment.Right, VerticalAlignment.Top);

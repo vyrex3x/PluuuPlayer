@@ -22,6 +22,7 @@ public sealed class SettingsPage(JellyfinClient client) : Page(client)
     {
         base.OnAttachedToVisualTree(e);
         App.Catalog.Changed += Refresh;
+        App.Addons.Changed += Refresh;
         App.Updates.Changed += Refresh;
     }
 
@@ -29,6 +30,7 @@ public sealed class SettingsPage(JellyfinClient client) : Page(client)
     {
         base.OnDetachedFromVisualTree(e);
         App.Catalog.Changed -= Refresh;
+        App.Addons.Changed -= Refresh;
         App.Updates.Changed -= Refresh;
     }
 
@@ -90,6 +92,8 @@ public sealed class SettingsPage(JellyfinClient client) : Page(client)
                 }),
                 App.Catalog.IsOn ? Form.Link(Symbols.Server, "Servererweiterung", () => Open(new CatalogConnectPage(Client)),
                     note: App.Catalog.IsReachable switch { true => "Verbunden", false => App.Catalog.Failure, _ => "Wird geprüft …" }, isChecked: App.Catalog.IsReachable == true) : null),
+            Form.Section("Erweiterungen", "Add-ons im Format von Stremio bringen eigene Listen, Beschreibungen, Quellen und Untertitel mit. Plugins im Format von Nuvio suchen nur nach Quellen.",
+                Form.Link(Symbols.Plus, "Add-ons und Plugins", () => Open(new AddonsPage(Client)), note: App.Addons.Installed.Select(addon => addon.Manifest.Name).Concat(App.Addons.Repos.Select(repo => repo.Name)).ToList() is { Count: > 0 } names ? string.Join(", ", names) : "Noch nichts eingetragen")),
             Form.Section("Liederkennung", null, Form.Link(Symbols.Music, "Welches Lied läuft?", () => Open(new SongPage(Client)))),
             Form.Section("Verbinden", "Bei Trakt, Simkl, WeTrakr, AniList und MyAnimeList anmelden (Omniphile läuft über Trakt) oder in Discord zeigen, was du gerade schaust. Steuern können dich nur Geräte, die am selben Server mit deinem Benutzer angemeldet sind.",
                 Form.Toggle("Andere Geräte dürfen diese App steuern", settings.AllowsControl, value => Change(known => known with { AllowsControl = value })),
@@ -156,6 +160,8 @@ public sealed class LicensesPage(JellyfinClient client) : Page(client)
         ("Velopack", "MIT", "github.com/velopack/velopack"),
         (".NET", "MIT, © .NET Foundation", "github.com/dotnet/runtime"),
         ("Material Design Icons", "Apache-2.0, © Pictogrammers", "pictogrammers.com"),
+        ("Jint und Acornima", "BSD-2-Clause und BSD-3-Clause", "github.com/sebastienros/jint"),
+        ("cheerio und crypto-js", "MIT, mit Teilen unter BSD-2-Clause", "github.com/cheeriojs/cheerio"),
         ("Nunito", "SIL Open Font License 1.1", "github.com/googlefonts/nunito"),
         ("Anime4K", "MIT, © 2019–2021 bloc97", "github.com/bloc97/Anime4K"),
     ];

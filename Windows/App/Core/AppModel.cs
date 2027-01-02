@@ -54,6 +54,9 @@ public sealed class AppModel
     public WishCenter Wishes { get; }
     public CatalogCenter Catalog { get; }
     public UpdateCenter Updates { get; } = new();
+    public AddonCenter Addons { get; }
+    /// <summary>Kurzer Hinweis für den Nutzer.</summary>
+    public event Action<string>? Told;
 
     private readonly Dictionary<Category, CategoryModel> _categories = [];
     private LiveModel? _live;
@@ -67,6 +70,8 @@ public sealed class AppModel
         Info = new ClientInfo("Pluuu Player", Environment.MachineName, device.Id, AppInfo.Version);
         if (Vault.Load<SavedSession>("anmeldung") is { } saved)
             (Client, ServerName) = (Watched(new JellyfinClient(saved.BaseUrl, Info, saved.Credentials)), saved.ServerName);
+        Addons = new AddonCenter(() => Settings.SubtitleLanguage);
+        Addons.Attach(Client);
         Discover = new DiscoverCenter(Trackers, Titles);
         Resume = new ResumeCenter(Trackers, Discover, Titles);
         Downloads = new DownloadCenter(() => Client, () => Settings);
@@ -177,6 +182,7 @@ public sealed class AppModel
         Vault.Save("anmeldung", session);
         Vault.Save("konten", new SavedAccounts([session, .. Known.Where(other => !IsSame(other, session))]));
         (Client, ServerName) = (Watched(client), serverName);
+        Addons.Attach(client);
         Downloads.SessionChanged();
         Connect.Open(client, Settings.AllowsControl);
         SessionChanged?.Invoke();
@@ -220,6 +226,7 @@ public sealed class AppModel
         Mix = null;
         Wishes.Forget();
         (Client, ServerName) = (null, "");
+        Addons.Attach(null);
         Downloads.SessionChanged();
         _ = Party.Leave();
         Connect.Open(null, false);
@@ -296,6 +303,12 @@ public sealed class AppModel
         // Wer selbst etwas auswählt, will die zufällige Reihenfolge nicht mehr.
         if (Mix is { } mix && !ReferenceEquals(mix.Items[0], item)) Mix = null;
         item = Resume.Apply(item);
+        if (AddonLibrary.Owns(item.Id) && (Connect.Target is not null || Party.IsActive))
+        {
+            // Andere Geräte fragen den Server nach dem Titel, und der kennt ihn nicht.
+            Told?.Invoke("Titel aus Add-ons laufen nur auf diesem Gerät. Trenne dafür erst die Verbindung.");
+            return;
+        }
         // Verbunden mit einem anderen Gerät läuft der Titel dort, in einer Watch Party bei allen zugleich.
         if (Connect.Target is { } device)
         {
@@ -377,11 +390,16 @@ public sealed class AppModel
         {
             // Wer inzwischen ein anderes Gerät gewählt oder die Verbindung getrennt hat, meint diesen Auftrag nicht mehr.
             if (Connect.Target is not { } target || device.FindIn([target]) is null) return;
+            if (AddonLibrary.OwnsFile(version?.Id))
+            {
+                Told?.Invoke("Quellen aus Add-ons laufen nur auf diesem Gerät.");
+                return;
+            }
             Connect.Play(version?.Owner ?? request.Item, request.IsRunning ? Connect.Position : request.FromBeginning ? 0 : request.Item.ResumeSeconds, version?.Id);
             request.Started?.Invoke();
         }
         else if (request.IsDownload) Downloads.Add(version?.Owner ?? request.Item, version);
-        else PlayRequested?.Invoke(new PlayRequest(version?.Owner ?? request.Item, request.FromBeginning, version?.Id, IsPatient: Catalog.IsOn && version?.IsUnchecked == true));
+        else PlayRequested?.Invoke(new PlayRequest(version?.Owner ?? request.Item, request.FromBeginning, version?.Id, IsPatient: Catalog.IsOn && version?.IsUnchecked == true && !AddonLibrary.OwnsFile(version.Id)));
     }
 
     public void NotifyLibraryChanged()

@@ -77,11 +77,8 @@ public sealed class MainWindow : Window
         _app.SessionChanged += ShowSession;
         _app.PlayRequested += OpenPlayer;
         _app.Connect.Ordered += Obey;
-        _app.Party.Said += text =>
-        {
-            if (_player is not null) _app.Playback.Say(text);
-            else _shell?.Say(text);
-        };
+        _app.Party.Said += Tell;
+        _app.Told += Tell;
         _app.Catalog.Started += search => ShowSheet(new CatalogSearchSheet(search, CloseSheet, () =>
         {
             CloseSheet();
@@ -110,6 +107,12 @@ public sealed class MainWindow : Window
             // Die Daumentaste der Maus geht zurück, wie im Browser.
             if (_player is null && e.GetCurrentPoint(this).Properties.PointerUpdateKind == PointerUpdateKind.XButton1Pressed) e.Handled = GoBack();
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private void Tell(string text)
+    {
+        if (_player is not null) _app.Playback.Say(text);
+        else _shell?.Say(text);
     }
 
     public void BringToFront()

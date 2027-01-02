@@ -53,6 +53,8 @@ public sealed class HomePage(JellyfinClient client) : Page(client)
         App.Resume.Changed += ShowResume;
         App.Catalog.Changed += ShowCatalog;
         _ = App.Catalog.Load();
+        App.Addons.Changed += ShowCatalog;
+        _ = App.Addons.Load();
         Update();
         _ = App.Resume.Open(Client);
     }
@@ -63,6 +65,7 @@ public sealed class HomePage(JellyfinClient client) : Page(client)
         App.LibraryChanged -= Update;
         App.Resume.Changed -= ShowResume;
         App.Catalog.Changed -= ShowCatalog;
+        App.Addons.Changed -= ShowCatalog;
     }
 
     private readonly Dictionary<string, (List<CatalogItem> Items, Control Row)> _catalog = [];
@@ -91,6 +94,19 @@ public sealed class HomePage(JellyfinClient client) : Page(client)
         }
     }
 
+    private readonly Dictionary<string, (string Key, Control Row)> _addons = [];
+
+    private IEnumerable<Control> AddonRows()
+    {
+        foreach (var shelf in App.Addons.Rows)
+        {
+            var key = string.Join(' ', shelf.Items.Select(item => $"{item.Id}{item.UserData?.PlaybackPositionTicks}{item.UserData?.Played}{item.UserData?.IsFavorite}"));
+            if (!_addons.TryGetValue(shelf.Id, out var row) || row.Key != key)
+                _addons[shelf.Id] = row = (key, new AddonRowView(Client, shelf.Title, shelf.Items, shelf.Catalog is null ? null : () => Open(new AddonListPage(Client, shelf))));
+            yield return row.Row;
+        }
+    }
+
     /// <summary>Nur mit „Entdecken“ steht hier auch, was ein Herz hat.</summary>
     private async void LoadFavorites()
     {
@@ -113,7 +129,9 @@ public sealed class HomePage(JellyfinClient client) : Page(client)
         _version = App.LibraryVersion;
         Load();
         LoadFavorites();
-        if (!isFirst) RefreshResume();
+        if (isFirst) return;
+        _ = App.Addons.Load();
+        RefreshResume();
     }
 
     /// <summary>Nach dem Schauen kennt der Dienst die neue Stelle, sobald er die letzte Meldung hat.</summary>
@@ -151,7 +169,7 @@ public sealed class HomePage(JellyfinClient client) : Page(client)
         Fill();
         return Ui.Layers(_scroll,
             _rows is null && _failure is not null ? new FailureView(_failure, Load) : _rows is null ? new BusyMascot()
-            : _isComplete && _rows.Count == 0 && App.Resume.Shelf is null && (!App.Catalog.IsOn || App.Catalog.Shelves.Count == 0) ? new EmptyView("Auf dem Server gibt es noch keine Filme oder Serien.") : null);
+            : _isComplete && _rows.Count == 0 && App.Resume.Shelf is null && !App.Addons.Rows.Any() && (!App.Catalog.IsOn || App.Catalog.Shelves.Count == 0) ? new EmptyView("Auf dem Server gibt es noch keine Filme oder Serien.") : null);
     }
 
     private void Fill()
@@ -160,6 +178,7 @@ public sealed class HomePage(JellyfinClient client) : Page(client)
         _list.Children.Add(_tiles);
         _list.Children.AddRange(_shelves.Rows(Arranged().Concat(App.Catalog.IsOn && _favorites is { } favorites ? [favorites] : [])));
         _list.Children.AddRange(CatalogRows());
+        _list.Children.AddRange(AddonRows());
         if (_rows is not null && !_isComplete) _list.Children.Add(new BusyRing());
     }
 

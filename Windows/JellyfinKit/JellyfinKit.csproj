@@ -3,6 +3,9 @@
     <RootNamespace>PluuuPlayer.JellyfinKit</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Führt Plugins aus. BSD-2-Clause -->
+    <PackageReference Include="Jint" Version="4.20.1" />
+    <EmbeddedResource Include="../Plugins/plugin-laufzeit.js" LogicalName="plugin-laufzeit.js" />
     <InternalsVisibleTo Include="Tests" />
   </ItemGroup>
 </Project>

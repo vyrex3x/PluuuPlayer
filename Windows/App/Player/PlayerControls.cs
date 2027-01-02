@@ -309,7 +309,7 @@ internal sealed class PlayerControls : View
     /// <summary>Gibt den Film an der jetzigen Stelle an ein anderes Gerät weiter.</summary>
     private SquishButton? CastButton()
     {
-        if (_isCompact) return null;
+        if (_isCompact || AddonLibrary.Owns(_playback.Item?.Id)) return null;
         SquishButton? button = null;
         button = Tool(Symbols.Cast, "Auf einem anderen Gerät weiterschauen", async () =>
         {

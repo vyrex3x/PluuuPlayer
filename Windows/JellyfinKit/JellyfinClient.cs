@@ -47,6 +47,9 @@ public sealed partial class JellyfinClient(Uri baseUrl, ClientInfo info, Credent
     /// <summary>Der Server hat das Token abgelehnt. Kommt von irgendeinem Thread. Ob die Anmeldung wirklich vorbei ist, sagt <see cref="IsSignedOut"/>.</summary>
     public Action? Refused { get; set; }
 
+    /// <summary>Beantwortet alles zu Titeln aus Add-ons, ohne den Server zu fragen.</summary>
+    public AddonLibrary? Addons { get; set; }
+
     /// <summary>Ob der Server dieses Token gar nicht mehr annimmt. Einzelne Adressen lehnen manchmal ab, obwohl die Anmeldung noch gilt.</summary>
     public async Task<bool> IsSignedOut()
     {
@@ -346,7 +349,7 @@ public sealed partial class JellyfinClient(Uri baseUrl, ClientInfo info, Credent
             && address.IsDefaultPort && address.UserInfo.Length == 0 && address.Query.Length == 0 && PublicImageHosts.Contains(address.Host);
     }
 
-    private string ImageUrl(string itemId, string type, string tag, int width) =>
+    private string ImageUrl(string itemId, string type, string tag, int width) => AddonLibrary.Owns(itemId) ? tag : // Dort steht gleich die Adresse des Bildes.
         Url($"/Items/{itemId}/Images/{type}", [("tag", tag), ("maxWidth", $"{width}"), ("quality", "80")]);
 
     // Anfragen
@@ -420,11 +423,14 @@ public sealed partial class JellyfinClient(Uri baseUrl, ClientInfo info, Credent
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         limit.CancelAfter(TimeSpan.FromSeconds(timeout));
+        var content = body is null ? null : JsonSerializer.SerializeToUtf8Bytes(body, body.GetType(), JellyfinJson.Options);
+        if (Addons is { } addons && await addons.Respond(method.Method, path, query?.ToList() ?? [], content is null ? null : System.Text.Encoding.UTF8.GetString(content)).WaitAsync(cancel) is { } answer)
+            return new HttpResponseMessage { Content = new StringContent(answer, System.Text.Encoding.UTF8, "application/json") };
         using var request = Request(method, path, query);
-        if (body is not null)
+        if (content is not null)
         {
             // Mit fester Länge. In Stücken gesendet („chunked") kommen Anfragen durch manchen Proxy nicht an.
-            request.Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body, body.GetType(), JellyfinJson.Options));
+            request.Content = new ByteArrayContent(content);
             request.Content.Headers.ContentType = new("application/json");
         }
         HttpResponseMessage response;

@@ -316,7 +316,7 @@ public static class ItemMenu
             if (!item.CanBePlayed) return;
             var isPlayed = item.UserData?.Played == true;
             Add(isPlayed ? "Als ungesehen markieren" : "Als gesehen markieren", isPlayed ? Symbols.EyeLine : Symbols.Eye, () => Marks.SetPlayed(client, owner, item, !isPlayed));
-            if (item.IsPlayable && app.Downloads[item.Id] is null) Add("Herunterladen", Symbols.DownloadLine, () => app.Download(item));
+            if (item.IsPlayable && !AddonLibrary.Owns(item.Id) && app.Downloads[item.Id] is null) Add("Herunterladen", Symbols.DownloadLine, () => app.Download(item));
         };
         return menu;
     }
