@@ -1,5 +1,6 @@
 package app.pluuu.player.player
 
+import app.pluuu.kit.AddonLibrary
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -456,6 +457,8 @@ private fun RecordButton(app: AppModel, playback: PlaybackController) {
 @Composable
 private fun CastButton(app: AppModel, playback: PlaybackController) {
     var isOpen by remember { mutableStateOf(false) }
+    // Titel aus Add-ons kennt der Server nicht, andere Geräte fänden sie dort nicht.
+    if (AddonLibrary.owns(playback.item?.id)) return
     Round(Symbols.Cast, "Auf einem anderen Gerät weiterschauen") { isOpen = true }
     if (!isOpen) return
     LaunchedEffect(Unit) { app.connect.look() }
@@ -467,7 +470,7 @@ private fun CastButton(app: AppModel, playback: PlaybackController) {
             if (devices?.isEmpty() == true) Words("Kein anderes Gerät gefunden. Öffne die App dort und melde dich mit demselben Benutzer an.")
             for (device in devices.orEmpty()) ThemedButton(device.name, {
                 val (item, position) = (playback.item ?: return@ThemedButton) to playback.position
-                val version = playback.plan?.source?.id
+                val version = playback.plan?.source?.id?.takeUnless(AddonLibrary::ownsFile)
                 isOpen = false
                 app.playRequest = null
                 app.connect.choose(device)

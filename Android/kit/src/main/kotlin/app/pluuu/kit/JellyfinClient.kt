@@ -59,6 +59,10 @@ class JellyfinClient(baseUrl: String, val info: ClientInfo, val credentials: Cre
         }
     }
 
+    /** Beantwortet alles zu Titeln aus Add-ons, ohne den Server zu fragen. */
+    @Volatile
+    var addons: AddonLibrary? = null
+
     fun signedIn(credentials: Credentials) = JellyfinClient(baseUrl, info, credentials, http)
 
     // Anmelden
@@ -256,7 +260,7 @@ class JellyfinClient(baseUrl: String, val info: ClientInfo, val credentials: Cre
     }
 
     // Qualität 80: kaum sichtbarer Unterschied zu 90, aber deutlich weniger Daten.
-    internal fun imageUrl(itemId: String, type: String, tag: String, width: Int) =
+    internal fun imageUrl(itemId: String, type: String, tag: String, width: Int) = if (AddonLibrary.owns(itemId)) tag else // Bei Add-ons steht dort gleich die Adresse des Bildes.
         url("/Items/$itemId/Images/$type", listOf("tag" to tag, "maxWidth" to "$width", "quality" to "80"))
 
     // Anfragen
@@ -313,6 +317,7 @@ class JellyfinClient(baseUrl: String, val info: ClientInfo, val credentials: Cre
     }
 
     internal suspend fun perform(method: String, path: String, query: Query, body: String?, timeout: Long): String {
+        addons?.respond(method, path, query, body)?.let { return it }
         val client = if (timeout == 30L) http else http.newBuilder().readTimeout(timeout, TimeUnit.SECONDS).build()
         val (status, text) = try {
             val response = client.newCall(request(method, path, query, body)).await()

@@ -25,6 +25,8 @@ import kotlinx.coroutines.launch
 class SignInPage(
     private val service: String, private val deviceName: String, private val authorize: String?, private val signIn: String?, private val appLink: String, private val scope: CoroutineScope, private val accept: suspend (String) -> String?,
     private val host: String? = localAddress(),
+    /** Statt einer Anmeldung nur ein Feld für einen Text, zum Beispiel die Adresse eines Add-ons. Darin steht, was gefragt ist. */
+    private val asks: String? = null,
 ) {
     /** Steht auf dem Fernseher. So nimmt die Seite nur an, wer davor sitzt. */
     val code: String = "%04d".format(Random.nextInt(10_000))
@@ -84,9 +86,10 @@ class SignInPage(
             values["text"].isNullOrBlank() -> steps("")
             else -> {
                 val sent = values["text"].orEmpty()
-                val text = if (Regex("(^|&)code=").containsMatchIn(sent) && "state=" in sent) sent else tokenIn(sent)
+                val text = if (asks != null) sent.trim() else if (Regex("(^|&)code=").containsMatchIn(sent) && "state=" in sent) sent else tokenIn(sent)
                 val problem = if (text != null) accept(text) else "Das ist nicht der ganze Text. Kopiere alles, was $service anzeigt."
-                if (problem == null) page("<h2>Fertig</h2><p>„${safe(deviceName)}“ ist jetzt bei $service angemeldet. Du kannst diese Seite schließen.</p>") else steps(problem)
+                if (problem == null && asks != null) page("<h2>Fertig</h2><p>Auf „${safe(deviceName)}“ eingetragen. Du kannst diese Seite schließen oder noch etwas hinzufügen.</p>" + field())
+                else if (problem == null) page("<h2>Fertig</h2><p>„${safe(deviceName)}“ ist jetzt bei $service angemeldet. Du kannst diese Seite schließen.</p>") else steps(problem)
             }
         }
         answer(visitor, 200, page)
@@ -96,7 +99,10 @@ class SignInPage(
         "<p>Gib den Code ein, der auf dem Fernseher steht.</p>${note(problem)}<form><input name=code inputmode=numeric maxlength=4 autofocus autocomplete=off><button>Weiter</button></form>",
     )
 
+    private fun field() = "<form method=post><input type=hidden name=code value=$code><textarea name=text rows=4 placeholder=\"${safe(asks.orEmpty())}\"></textarea><button>An den Fernseher schicken</button></form>"
+
     private fun steps(problem: String): String {
+        if (asks != null) return page(note(problem) + field())
         val app = "<a class=second href=\"${safe(appLink)}\">In Pluuu Player öffnen</a>"
         val main = way?.let { "<p>Melde dich an, danach ist der Fernseher von selbst verbunden.</p><a href=\"${safe(it)}\">Bei $service anmelden</a>" }.orEmpty()
         if (signIn == null) return page("${note(problem)}$main<p class=small>Oder mit Pluuu Player auf diesem Handy, angemeldet am selben Jellyfin-Server:</p>$app")

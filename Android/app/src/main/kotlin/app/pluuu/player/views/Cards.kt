@@ -1,5 +1,6 @@
 package app.pluuu.player.views
 
+import app.pluuu.kit.AddonLibrary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -156,7 +157,7 @@ internal fun ItemMenu(item: JellyfinItem, onClose: () -> Unit) = Sheet(onClose, 
         }
         if (item.canBePlayed) {
             entry(if (item.isPlayed) Symbols.EyeLine else Symbols.Eye, if (item.isPlayed) "Als ungesehen markieren" else "Als gesehen markieren") { app.setPlayed(!item.isPlayed, item) }
-            if (item.isPlayable && app.downloads[item.id] == null) entry(Symbols.DownloadLine, "Herunterladen") { app.download(item) }
+            if (item.isPlayable && !AddonLibrary.owns(item.id) && app.downloads[item.id] == null) entry(Symbols.DownloadLine, "Herunterladen") { app.download(item) }
         }
     }
 }

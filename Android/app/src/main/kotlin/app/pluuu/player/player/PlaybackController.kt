@@ -68,6 +68,7 @@ import app.pluuu.kit.StreamOptions
 import app.pluuu.kit.StreamProbe
 import app.pluuu.kit.StreamQuality
 import app.pluuu.kit.Ticks
+import app.pluuu.kit.AddonLibrary
 import app.pluuu.kit.AudioLayout
 import app.pluuu.kit.SkipKind
 import app.pluuu.kit.SkipMode
@@ -233,7 +234,7 @@ class PlaybackController(private val context: Context, private val app: AppModel
     val versions: List<JellyfinMediaSource>
         get() {
             val (offered, all) = plan?.versions.orEmpty() to details?.mediaSources.orEmpty()
-            return if (all.size > offered.size) all else offered
+            return if (!AddonLibrary.ownsFile(plan?.source?.id) && all.size > offered.size) all else offered
         }
     private var fileChapters by mutableStateOf<List<Triple<Double, String?, String?>>>(emptyList())
     private val knownChapters by derivedStateOf {
@@ -380,7 +381,7 @@ class PlaybackController(private val context: Context, private val app: AppModel
             val url = spec.uri.toString()
             val own = client?.takeIf { it.owns(url) }?.let { mapOf("Authorization" to it.authorizationHeader) }
             val way = active ?: trying
-            spec.withAdditionalHeaders(own ?: way?.headers?.filterKeys { it != "Authorization" }.orEmpty())
+            spec.withAdditionalHeaders(own ?: way?.headers?.filterKeys { it != "Authorization" || Uri.parse(way.url).host == spec.uri.host }.orEmpty())
         }
         upstream = network
         val sources = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, if (size.usesStorage) ahead.reading(network) else network), DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true))
@@ -1146,6 +1147,7 @@ class PlaybackController(private val context: Context, private val app: AppModel
         val plan = plan
         reports.update {
             val (client, active) = (client ?: return@update) to (active ?: return@update)
+            plan?.let { client.addons?.measured(it.itemId, duration) }
             if (hasReportedStart && plan != null && plan === this.plan) client.reportProgress(plan, active.method, position, isPaused, app.volume, app.isMuted)
         }
     }
@@ -1174,6 +1176,7 @@ class PlaybackController(private val context: Context, private val app: AppModel
         val (plan, client, active) = Triple(plan ?: return, client ?: return, active ?: return)
         hasReportedStart = false
         val at = if (isFinished) duration else position
+        client.addons?.measured(plan.itemId, duration)
         val isLocal = active.method == StreamMethod.Local
         val revision = item?.takeIf { isLocal }?.let { app.downloads.offline.remember(at, duration, it, client) }
         released = app.scope.launch(start = CoroutineStart.UNDISPATCHED) {

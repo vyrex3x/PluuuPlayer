@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.pluuu.kit.AddonLibrary
 import app.pluuu.kit.ClientInfo
 import app.pluuu.kit.Credentials
 import app.pluuu.kit.Handover
@@ -102,6 +103,7 @@ class AppModel(context: Context) {
     val connect = ConnectCenter(this, scope)
     val wishes = WishCenter(scope) { client }
     val catalog = CatalogCenter(scope, { client }).also { it.found = ::playFound }
+    val addons = AddonCenter(scope) { settings.subtitleLanguage }
     val updates = UpdateCenter(context, scope)
 
     /** Kurze Meldung, zum Beispiel „Theo ist dabei". Verschwindet von selbst. */
@@ -126,6 +128,7 @@ class AppModel(context: Context) {
             client = watched(JellyfinClient(it.baseUrl, info, it.credentials))
             serverName = it.serverName
         }
+        addons.attach(client)
         downloads.adopt()
         catalog.restart()
     }
@@ -174,6 +177,7 @@ class AppModel(context: Context) {
         Vault.save("anmeldung", session)
         remember(session)
         this.serverName = serverName
+        addons.attach(client)
         this.client = watched(client)
         downloads.sessionChanged()
         catalog.restart()
@@ -227,6 +231,7 @@ class AppModel(context: Context) {
         forgetLibrary()
         wishes.forget()
         client = null
+        addons.attach(null)
         serverName = ""
         catalog.restart()
         downloads.sessionChanged()
@@ -263,6 +268,8 @@ class AppModel(context: Context) {
         // Wer selbst etwas auswählt, will die zufällige Reihenfolge nicht mehr.
         if (mix?.items?.firstOrNull() !== title) mix = null
         val item = resume.apply(title)
+        // Andere Geräte fragen den Server nach dem Titel, und der kennt ihn nicht.
+        if (AddonLibrary.owns(item.id) && (connect.target != null || party.isActive)) return say("Titel aus Add-ons laufen nur auf diesem Gerät. Trenne dafür erst die Verbindung.")
         // Verbunden mit einem anderen Gerät läuft der Titel dort, in einer Watch Party bei allen zugleich.
         val start = if (fromBeginning) 0.0 else item.resumeSeconds
         connect.target?.let { return playOn(it, item, fromBeginning) }
@@ -451,13 +458,14 @@ class AppModel(context: Context) {
         if (request.device != null) {
             // Wer inzwischen ein anderes Gerät gewählt oder die Verbindung getrennt hat, meint diesen Auftrag nicht mehr.
             if (connect.target?.isSame(request.device) != true) return
+            if (AddonLibrary.ownsFile(version?.id)) return say("Quellen aus Add-ons laufen nur auf diesem Gerät.")
             // Läuft diese Quelle dort schon, soll der Film nicht neu beginnen.
             if (request.isRunning && (version == null || version.id == request.playing)) return
             connect.play(version?.owner ?: request.item, if (request.isRunning) connect.position() else if (request.fromBeginning) 0.0 else request.item.resumeSeconds, version?.id)
             return request.started()
         }
         val item = version?.owner ?: request.item
-        if (request.isDownload) downloads.add(item, version) else playRequest = PlayRequest(item, request.fromBeginning, version?.id, isPatient = catalog.isOn && version?.isUnchecked == true)
+        if (request.isDownload) downloads.add(item, version) else playRequest = PlayRequest(item, request.fromBeginning, version?.id, isPatient = catalog.isOn && version?.isUnchecked == true && !AddonLibrary.ownsFile(version.id))
     }
 
     fun libraryChanged() {

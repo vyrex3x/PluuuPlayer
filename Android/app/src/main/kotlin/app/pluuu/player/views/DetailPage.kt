@@ -1,5 +1,6 @@
 package app.pluuu.player.views
 
+import app.pluuu.kit.AddonLibrary
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.Animatable
@@ -289,7 +290,8 @@ private fun PlayButtons(item: JellyfinItem, modifier: Modifier) {
         ThemedButton(app.quality.title, { choosesQuality = true }, symbol = Symbols.Sliders, label = "Qualität beim Schauen: ${app.quality.title}", place = "qualität")
         PlayedButton(item)
         FavoriteButton(item)
-        DownloadButton(item)
+        // Titel aus Add-ons gibt es nur als Stream.
+        if (!AddonLibrary.owns(item.id)) DownloadButton(item)
         TrailerButton(item)
     }
     if (choosesQuality) ChoiceDialog("Qualität beim Schauen", StreamQuality.entries, app.quality, { it.description }, { choosesQuality = false }) {
@@ -399,7 +401,7 @@ private fun LazyListScope.episodes(model: SeriesModel, series: String, scope: Co
         val app = LocalApp.current
         LazyRow(contentPadding = PaddingValues(horizontal = metrics.edge, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(model.seasons, { it.id }) { season -> ThemedButton(season.title, { scope.launch { model.select(season) } }, isProminent = season.id == model.selected?.id) }
-            val open = model.episodes.orEmpty().filter { app.downloads[it.id] == null }
+            val open = model.episodes.orEmpty().filter { app.downloads[it.id] == null && !AddonLibrary.owns(it.id) }
             if (open.isNotEmpty()) item("laden") { ThemedButton("Staffel laden", { open.forEach { app.downloads.add(it) } }, symbol = Symbols.DownloadLine) }
             val season = model.selected
             val shown = model.episodes.orEmpty()

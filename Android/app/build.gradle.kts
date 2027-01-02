@@ -27,8 +27,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // Android nimmt eine neue Fassung nur an, wenn diese Zahl steigt.
-        versionCode = 231
-        versionName = "0.23.1"
+        versionCode = 240
+        versionName = "0.24.0"
         clientIds.forEach { (name, value) -> buildConfigField("String", name, "\"$value\"") }
         // Fire TV Sticks rechnen mit 32 Bit, neue Handys mit 64. Die beiden x86-Fassungen brauchen Chromebooks und die Emulatoren.
         ndk.abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")

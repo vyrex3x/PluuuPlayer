@@ -212,6 +212,8 @@ internal fun JellyfinClient.plan(
     val server = StreamCandidate(StreamMethod.Server, url("/Videos/$itemId/stream", query), own)
     val transcode = source.transcodingUrl?.let { StreamCandidate(StreamMethod.Transcode, serverUrl(it), own) }
     val ways = when {
+        // Eine Quelle aus einem Add-on kennt der Server nicht.
+        AddonLibrary.ownsFile(source.id) -> listOf(remote)
         !source.isLive -> listOf(remote, server, transcode)
         // Playlisten reicht der Server nur ohne ihren Inhalt durch.
         remote?.isPlaylist == true -> listOf(remote, transcode, server)
@@ -234,7 +236,8 @@ internal fun JellyfinClient.plan(
 private fun JellyfinClient.remoteCandidate(source: JellyfinMediaSource): StreamCandidate? {
     val url = source.path?.takeIf { source.protocol == "Http" } ?: return null
     val host = url.toHttpUrlOrNull()?.host ?: return null
-    if (host == "localhost" || host == "::1" || host.startsWith("127.")) return null
+    // „localhost“ meint den Server selbst. Ein Add-on darf dagegen auf diesem Gerät laufen.
+    if (!AddonLibrary.ownsFile(source.id) && (host == "localhost" || host == "::1" || host.startsWith("127."))) return null
     // Einen geteilten Sender nennt der Server unter seiner inneren Adresse, von außen ist sie nicht zu erreichen. Der Weg über den Server führt zum selben Strom.
     if (url.contains("/LiveTv/LiveStreamFiles/", ignoreCase = true)) return null
     val headers = source.requiredHttpHeaders.orEmpty().mapNotNull { (name, value) -> value?.let { name to it } }.toMap()
@@ -261,7 +264,7 @@ private fun JsonObjectBuilder.state(itemId: String, sourceId: String?, method: S
 }
 
 private fun report(plan: PlaybackPlan, method: StreamMethod, seconds: Double, isPaused: Boolean, volume: Int? = null, isMuted: Boolean = false): String = buildJsonObject {
-    state(plan.itemId, plan.source.id, method, seconds, isPaused, volume, isMuted)
+    state(plan.itemId, plan.source.id.takeUnless(AddonLibrary::ownsFile), method, seconds, isPaused, volume, isMuted)
     put("PlaySessionId", plan.playSessionId)
     put("LiveStreamId", plan.source.liveStreamId)
 }.toString()

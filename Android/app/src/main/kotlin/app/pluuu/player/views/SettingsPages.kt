@@ -145,6 +145,9 @@ sealed interface SettingsPage {
     data object Omniphile : SettingsPage { override val title = "Omniphile" }
     data object Wishes : SettingsPage { override val title = "Seerr, Radarr und Sonarr" }
     data object Catalog : SettingsPage { override val title = "Servererweiterung" }
+    data object Addons : SettingsPage { override val title = "Add-ons und Plugins" }
+    data class Addon(val url: String) : SettingsPage { override val title get() = "Add-on" }
+    data class Plugins(val url: String) : SettingsPage { override val title get() = "Plugins" }
     data object Songs : SettingsPage { override val title = "Liederkennung" }
     data object Licenses : SettingsPage { override val title = "Lizenzen" }
 }
@@ -166,6 +169,9 @@ fun SettingsContent(page: SettingsPage) = when (page) {
     SettingsPage.Omniphile -> OmniphilePage()
     SettingsPage.Wishes -> WishConnectPage()
     SettingsPage.Catalog -> CatalogConnectPage()
+    SettingsPage.Addons -> AddonsPage()
+    is SettingsPage.Addon -> AddonPage(page.url)
+    is SettingsPage.Plugins -> PluginsPage(page.url)
     SettingsPage.Songs -> SongPage()
     SettingsPage.Licenses -> LicensesPage()
 }
@@ -258,6 +264,10 @@ fun SettingsRoot() {
                     null -> "Wird geprüft …"
                 }, isChecked = app.catalog.isReachable == true,
             ) { open(Route.Settings(SettingsPage.Catalog)) }
+        }
+        Section("Erweiterungen", "Add-ons im Format von Stremio bringen eigene Listen, Beschreibungen, Quellen und Untertitel mit. Plugins im Format von Nuvio suchen nur nach Quellen.") {
+            val names = app.addons.installed.map { it.manifest.name } + app.addons.repos.map { it.name }
+            LinkRow(Symbols.Layers, "Add-ons und Plugins", note = names.joinToString(", ").ifEmpty { "Noch nichts eingetragen" }) { open(Route.Settings(SettingsPage.Addons)) }
         }
         Section("Liederkennung") { LinkRow(Symbols.Music, "Welches Lied läuft?") { open(Route.Settings(SettingsPage.Songs)) } }
         Section("Verbinden", "Steuern können dich nur Geräte, die am selben Server mit deinem Benutzer angemeldet sind.") {
@@ -770,6 +780,7 @@ private fun LicensesPage() = FormPage {
         Triple("AndroidX und Media3", "Apache-2.0, © The Android Open Source Project", "github.com/androidx"), Triple("FFmpeg", "LGPL-2.1 oder neuer, nur Tondecoder, als eigene Bibliothek", "ffmpeg.org"),
         Triple("OkHttp und Okio", "Apache-2.0, © Square", "github.com/square/okhttp"), Triple("Coil", "Apache-2.0", "github.com/coil-kt/coil"),
         Triple("Kotlin", "Apache-2.0, © JetBrains", "github.com/JetBrains/kotlin"), Triple("Material Design Icons", "Apache-2.0, © Pictogrammers", "pictogrammers.com"),
+        Triple("QuickJS und quickjs-kt", "MIT, © Fabrice Bellard und Charlie Gordon, und Apache-2.0, für Plugins", "github.com/dokar3/quickjs-kt"), Triple("cheerio und crypto-js", "MIT, mit Teilen unter BSD-2-Clause, für Plugins", "github.com/cheeriojs/cheerio"),
         Triple("Nunito", "SIL Open Font License 1.1", "github.com/googlefonts/nunito"), Triple("ZXing", "Apache-2.0, © ZXing authors, für die QR-Codes", "github.com/zxing/zxing"),
     )
     Section { for ((name, license, source) in components) LinkRow(null, name, note = "$license\n$source") {} }

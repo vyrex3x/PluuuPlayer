@@ -1,5 +1,12 @@
 package app.pluuu.player.views
 
+import androidx.compose.runtime.rememberCoroutineScope
+import app.pluuu.kit.AddonLibrary
+import app.pluuu.kit.JellyfinException
+import app.pluuu.kit.addonFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -117,6 +124,24 @@ fun SourcePicker(request: SourceRequest) {
     var failure by remember(request) { mutableStateOf<String?>(null) }
     var filter by remember(request) { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
+    val (client, scope) = LocalClient.current to rememberCoroutineScope()
+    // Add-ons brauchen oft viele Sekunden, deshalb nur auf Wunsch.
+    var isAsking by remember(request) { mutableStateOf(false) }
+    var hasAsked by remember(request) { mutableStateOf(false) }
+    var note by remember(request) { mutableStateOf<String?>(null) }
+    fun askAddons() {
+        isAsking = true
+        scope.launch {
+            try {
+                val found = withContext(Dispatchers.Default) { client.addonFiles(request.item) }
+                versions = versions.orEmpty() + found
+            } catch (error: JellyfinException) {
+                note = error.message
+            }
+            isAsking = false
+            hasAsked = true
+        }
+    }
     LaunchedEffect(request) {
         try {
             val found = request.versions.await()
@@ -156,6 +181,9 @@ fun SourcePicker(request: SourceRequest) {
                     }
                 }
             }
+            note?.let { Words(it, size = 13.sp, weight = FontWeight.Bold) }
+            if (known != null && !hasAsked && !request.isDownload && request.device == null && app.addons.hasSources && known.none { AddonLibrary.ownsFile(it.first.id) })
+                ThemedButton(if (isAsking) "Add-ons werden gefragt …" else "Auch in Add-ons suchen", ::askAddons, symbol = Symbols.Search, isEnabled = !isAsking)
         }
         if (LocalIsTv.current && versions != null) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }

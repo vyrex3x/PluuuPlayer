@@ -118,6 +118,7 @@ fun HomePage(model: HomeModel, isWide: Boolean, onFigure: () -> Unit, onCategory
         }
     }
     LaunchedEffect(app.catalog.isOn) { app.catalog.load() }
+    LaunchedEffect(app.libraryVersion) { app.addons.load() }
     // Nur mit „Entdecken“ steht hier auch, was ein Herz hat.
     var favorites by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
     LaunchedEffect(app.catalog.isOn, app.libraryVersion) {
@@ -138,8 +139,9 @@ fun HomePage(model: HomeModel, isWide: Boolean, onFigure: () -> Unit, onCategory
             items(shelves, { it.id }) { ShelfRow(it) }
             if (app.catalog.isOn && favorites.isNotEmpty()) item("favoriten") { ItemRow("Favoriten", favorites) }
             items(catalog, { "katalog-${it.id}" }) { shelf -> CatalogRowView(shelf.title, shelf.items) { open(Route.CatalogList(shelf.title, shelf.id)) } }
+            items(app.addons.shelves, { "addon-${it.id}" }) { shelf -> AddonRowView(shelf.title, shelf.items, if (shelf.catalog == null) null else ({ open(Route.AddonList(shelf)) })) }
             if (!model.isComplete) item("lädt") { Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) { BusyRing() } }
-            else if (shelves.isEmpty() && catalog.isEmpty()) item("leer") { Box(Modifier.fillMaxWidth(), Alignment.Center) { EmptyView("Auf dem Server gibt es noch keine Filme oder Serien.") } }
+            else if (shelves.isEmpty() && catalog.isEmpty() && app.addons.shelves.isEmpty()) item("leer") { Box(Modifier.fillMaxWidth(), Alignment.Center) { EmptyView("Auf dem Server gibt es noch keine Filme oder Serien.") } }
         }
     }
     if (LocalIsTv.current) list() else PullToRefreshBox(isRefreshing, {
@@ -147,6 +149,7 @@ fun HomePage(model: HomeModel, isWide: Boolean, onFigure: () -> Unit, onCategory
             isRefreshing = true
             model.load(app.libraryVersion, isForced = true)
             app.resume.load(client, app.libraryVersion, isForced = true)
+            app.addons.load(isForced = true)
             isRefreshing = false
         }
     }) { list() }

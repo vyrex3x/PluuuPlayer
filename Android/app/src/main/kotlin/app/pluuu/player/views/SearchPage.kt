@@ -113,6 +113,16 @@ fun SearchPage() {
         }
         globalFor = query
     }
+    // Treffer aus Add-ons, nur wenn welche eingetragen sind
+    var added by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
+    var addedFor by remember { mutableStateOf("") }
+    val hasAddons = !app.addons.isEmpty
+    LaunchedEffect(query, app.addons.installed, retry) {
+        if (!hasAddons || query.isEmpty()) return@LaunchedEffect
+        delay(450)
+        added = app.addons.search(query)
+        addedFor = query
+    }
     LaunchedEffect(query, retry) {
         failure = null
         correction = null
@@ -167,6 +177,18 @@ fun SearchPage() {
         else if (problem != null) Box(Modifier.padding(horizontal = metrics.edge)) { Label(Symbols.Info, problem) }
         else if (beyond.isNotEmpty()) CatalogRowView("Weltweit gefunden", beyond, global?.episode, if (global?.hasMore == true || beyond.size > 12) ({ open(Route.CatalogList("„$query“", null, query)) }) else null)
     }
+    val waitsForAddons = hasAddons && query.isNotEmpty() && addedFor != query
+    val fitting = if (addedFor != query) emptyList() else added.filter { item ->
+        when (scope) {
+            Category.Movies -> item.kind == ItemKind.Movie && !item.isAnime
+            Category.Series -> item.kind == ItemKind.Series && !item.isAnime
+            Category.Anime -> item.isAnime
+            else -> true
+        }
+    }
+    val addonRow: @Composable () -> Unit = {
+        if (waitsForAddons && !waitsForCatalog) Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) { BusyRing() } else if (fitting.isNotEmpty()) AddonRowView("Aus deinen Add-ons", fitting)
+    }
     fun use(term: String) {
         input.setTextAndPlaceCursorAtEnd(term)
         spreadFor = ""
@@ -201,7 +223,7 @@ fun SearchPage() {
                 titles(ideas)
             }
             failure != null && hits.isEmpty() -> Centered { FailureView(failure!!) { retry++ } }
-            finished == query && shown.isEmpty() && (people.isEmpty() || scope != null) && (!app.catalog.isOn || !waitsForCatalog && globalFailure == null && beyond.isEmpty()) -> Centered {
+            finished == query && shown.isEmpty() && (people.isEmpty() || scope != null) && (!app.catalog.isOn || !waitsForCatalog && globalFailure == null && beyond.isEmpty()) && !waitsForAddons && fitting.isEmpty() -> Centered {
                 EmptyView(if (scope == null) "Zu „$query“ gibt es auf dem Server nichts." else "Zu „$query“ gibt es unter „${scope.title}“ nichts.") {
                     Flow {
                         if (scope != null && hits.isNotEmpty()) ThemedButton("Überall suchen", { app.searchScope = null }, isProminent = true)
@@ -213,6 +235,7 @@ fun SearchPage() {
             spreadFor == query -> PosterGrid(shown, {}) {
                 titles(shown)
                 if (app.catalog.isOn) item("weltweit", { GridItemSpan(maxLineSpan) }) { globalRow() }
+                if (hasAddons) item("addons", { GridItemSpan(maxLineSpan) }) { addonRow() }
             }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (shown.isNotEmpty()) item("vorschläge") {
@@ -228,8 +251,9 @@ fun SearchPage() {
                             Pressable(::showAll, Modifier.fillMaxWidth(), focusScale = 1.01f) { Box(Modifier.fillMaxWidth().padding(12.dp), Alignment.Center) { Label(Symbols.Search, "Alle Treffer für „$query“") } }
                         }
                     }
-                } else if (finished != query && failure == null && !app.catalog.isOn) item("lädt") { Box(Modifier.fillMaxWidth().padding(30.dp), Alignment.Center) { BusyRing() } }
+                } else if (finished != query && failure == null && !app.catalog.isOn && !hasAddons) item("lädt") { Box(Modifier.fillMaxWidth().padding(30.dp), Alignment.Center) { BusyRing() } }
                 if (app.catalog.isOn) item("weltweit") { globalRow() }
+                if (hasAddons) item("addons") { addonRow() }
                 if (finished == query && app.wishes.isConnected) item("wünschen") {
                     Box(Modifier.padding(horizontal = metrics.edge)) { ThemedButton("Nicht dabei? „$query“ wünschen", { open(Route.WishList("„$query“ wünschen", null, query)) }, symbol = Symbols.Plus) }
                 }

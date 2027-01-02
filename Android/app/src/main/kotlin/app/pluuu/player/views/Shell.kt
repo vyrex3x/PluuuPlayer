@@ -1,5 +1,6 @@
 package app.pluuu.player.views
 
+import app.pluuu.player.core.AddonShelf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
@@ -127,6 +128,7 @@ sealed interface Route {
         override val bleeds get() = true
     }
     data class CatalogList(override val title: String, val row: String?, val term: String = "") : Route
+    data class AddonList(val shelf: AddonShelf) : Route { override val title get() = shelf.title }
     data class WishList(override val title: String, val row: WishRow?, val term: String = "") : Route
     data class WishDetail(val item: WishItem) : Route {
         override val title get() = item.title
@@ -427,6 +429,7 @@ private fun RouteContent(route: Route, home: HomeModel, navigator: Navigator, is
         Route.TraktLibrary -> TraktLibraryPage()
         is Route.Catalog -> CatalogDetailPage(route.item, route.place)
         is Route.CatalogList -> CatalogListPage(route)
+        is Route.AddonList -> AddonListPage(route.shelf)
         is Route.WishList -> WishListPage(route)
         is Route.WishDetail -> WishDetailPage(route.item)
         is Route.DiscoverList -> DiscoverListPage(route)

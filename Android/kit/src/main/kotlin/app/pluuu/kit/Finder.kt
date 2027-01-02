@@ -90,10 +90,17 @@ suspend fun JellyfinClient.files(item: JellyfinItem, profile: DeviceProfile): Li
         if (!error.isNotPlayable) throw error
         error
     }
+    if (AddonLibrary.owns(item.id)) return if (failure != null) throw failure else emptyList()
     val found = twins(item).take(4).flatMap { other -> orNull { versions(other.id, profile) }.orEmpty().map { it.copy(owner = other) } }
+    // Liegt nirgends eine Datei, helfen vielleicht die Add-ons.
+    if (found.isEmpty() && addons?.hasSources == true) orNull { addonFiles(item) }?.let { return it }
     if (found.isEmpty() && failure != null) throw failure
     return found
 }
+
+/** Quellen aus Add-ons zu einem Titel aus Jellyfin. */
+suspend fun JellyfinClient.addonFiles(item: JellyfinItem): List<JellyfinMediaSource> =
+    addons?.sources(if (item.providerIds == null) item(item.id) else item, item.seriesId?.takeIf { item.kind == ItemKind.Episode }?.let { item(it) }).orEmpty()
 
 /** Derselbe Film oder dieselbe Folge, wenn sie auf dem Server noch einmal vorkommt. */
 private suspend fun JellyfinClient.twins(item: JellyfinItem): List<JellyfinItem> {
