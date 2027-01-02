@@ -77,6 +77,7 @@ elif [ "${6:-}" = Entdecken ]; then
   (cd "$root/Server" && python3 -u probe.py --echter-anime --videos "$RUNNER_TEMP/videos" > "$output/server.txt" 2>&1) &
 else
   python3 -u "$scripts/demo_server.py" --echter-anime --wuensche --sender 450 $([ "$test" = fernseher-test.py ] && echo --langsame-anmeldung) --videos "$RUNNER_TEMP/videos" > "$output/server.txt" 2>&1 &
+  python3 -u "$scripts/demo_addon.py" --videos "$RUNNER_TEMP/videos" > "$output/addon.txt" 2>&1 &
 fi
 echo "Emulator bereit nach $SECONDS s"
 timeout 180 adb install -r "$apk"

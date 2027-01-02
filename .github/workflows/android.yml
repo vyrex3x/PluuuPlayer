@@ -137,6 +137,8 @@ jobs:
           - { name: Handy Folgen, image: "system-images;android-35;google_apis;x86_64", device: pixel_7, test: handy-test.py, part: Folgen }
           - { name: Handy Entdecken, image: "system-images;android-35;google_apis;x86_64", device: pixel_7, test: handy-test.py, part: Entdecken }
           - { name: Fernseher Entdecken, image: "system-images;android-34;android-tv;x86", device: tv_1080p, test: fernseher-test.py, part: Entdecken }
+          - { name: Handy Addons, image: "system-images;android-35;google_apis;x86_64", device: pixel_7, test: handy-test.py, part: Addons }
+          - { name: Fernseher Addons, image: "system-images;android-34;android-tv;x86", device: tv_1080p, test: fernseher-test.py, part: Addons }
           - { name: Handy zusammen, image: "system-images;android-35;google_apis;x86_64", device: pixel_7, test: zusammen-test.py, part: Zusammen Handy }
           - { name: Fernseher zusammen, image: "system-images;android-34;android-tv;x86", device: tv_1080p, test: zusammen-test.py, part: Zusammen Fernseher }
           - { name: Fernseher, image: "system-images;android-34;android-tv;x86", device: tv_1080p, test: fernseher-test.py }

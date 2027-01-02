@@ -10,7 +10,7 @@ from geraet import PACKAGE, Device, adb, shell
 
 d = Device(sys.argv[1])
 # Dazu Seerr, Radarr und Sonarr, alle nachgespielt.
-for port in (8097, 5055, 7878, 8989, 8790):
+for port in (8097, 5055, 7878, 8989, 8790, 8094):
     adb("reverse", f"tcp:{port}", f"tcp:{port}")
 shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS", check=False)
 width, height = d.size()
@@ -1269,6 +1269,109 @@ def catalog_away():
     catalog_off()
 
 
+# Add-ons im Format von Stremio, Plugins im Format von Nuvio
+
+def asked():
+    """Was beim nachgespielten Add-on ankam."""
+    return json.load(urllib.request.urlopen("http://127.0.0.1:8094/anfragen"))
+
+
+def addons_enter():
+    d.tap("Einstellungen")
+    d.find("Aussehen")
+    up(3)
+    reveal("Add-ons und Plugins")
+    d.tap("Add-ons und Plugins")
+    d.type(0, "http://127.0.0.1:8094/demo/manifest.json")
+    d.key("ENTER")
+    d.find("„Demo-Add-on“ ist eingetragen.", 20)
+    d.type(0, "http://127.0.0.1:8094/plugins/manifest.json")
+    d.key("ENTER")
+    d.find("„Demo-Plugins“ ist eingetragen.", 20)
+    time.sleep(1)
+    d.shot("80 Eingetragen")
+    reveal("Demo-Add-on")
+    d.tap("Demo-Add-on")
+    d.find("Kommt von", 10)
+    d.shot("81 Add-on")
+    d.key("BACK")
+    reveal("Demo-Plugins")
+    d.tap("Demo-Plugins")
+    d.find("Gutes Plugin", 10)
+    d.shot("82 Plugins")
+
+
+def addons_home():
+    # Auch nach einem Neustart sind sie noch da.
+    d.stop()
+    d.start()
+    d.find("Weiter geht's!", 40)
+    up(5)
+    reveal("Frisch vom Add-on · Filme")
+    d.shot("83 Startseite")
+
+
+def addons_search(text, title):
+    d.tap("Suche", last=True)
+    d.type(0, text)
+    d.find("Aus deinen Add-ons", 25)
+    d.key("BACK")
+    d.shot("84 Suche")
+    d.tap(title)
+    d.find("Abspielen", 20)
+
+
+def addons_play():
+    addons_search("sternen", "Sternenstaub, 2026")
+    time.sleep(1)
+    d.shot("85 Film")
+    assert "Herunterladen" not in d.texts(), "Ein Download wird angeboten, obwohl es ihn hier nicht gibt."
+    d.tap("Abspielen")
+    d.find("Demo 4K", 40)
+    d.shot("86 Quellen")
+    assert any(entry["Weg"].startswith("/plugins/gut.js") for entry in asked()), "Das Plugin wurde nicht gefragt."
+    d.tap("Demo 4K")
+    d.watch(60)
+    d.shot("87 Player")
+    assert any(entry["Weg"] == "/datei/vier.mkv" and entry["Kopf"].get("x-demo") == "ja" for entry in asked()), "Die Kopfzeile des Add-ons kam nicht an."
+    d.key("MEDIA_FAST_FORWARD", "MEDIA_FAST_FORWARD", "MEDIA_FAST_FORWARD")
+    time.sleep(5)
+    d.key("BACK")
+    d.find("Weiter ab", 20)
+    d.shot("88 Gemerkt")
+
+
+def addons_plugin():
+    d.stop()
+    d.start()
+    d.find("Weiter geht's!", 40)
+    addons_search("papier", "Papierboote, 2024")
+    d.tap("Abspielen")
+    d.find("Demo 4K", 40)
+    reveal("Plugin 720p")
+    d.tap("Plugin 720p")
+    d.watch(60)
+    assert any(entry["Weg"] == "/datei/plugin.mkv" and entry["Kopf"].get("x-demo") == "ja" for entry in asked()), "Der Link aus dem Plugin wurde nicht geöffnet."
+    d.key("BACK")
+
+
+def addons_series():
+    d.stop()
+    d.start()
+    d.find("Weiter geht's!", 40)
+    addons_search("leuchtturm", "Die Leuchtturmwärter, 2025")
+    d.find("Staffel 2", 20)
+    d.shot("89 Serie")
+    reveal("3. Nacht 3")
+    assert not any("Nacht 4" in text for text in d.texts()), "Eine Folge steht da, die es noch gar nicht gibt."
+
+
+def addons_secret():
+    """Nichts von der Anmeldung geht an Add-ons oder Plugins."""
+    for entry in asked():
+        assert "authorization" not in entry["Kopf"] and "MediaBrowser" not in json.dumps(entry), f"Das Token ging an das Add-on: {entry['Weg']}"
+
+
 d.check("Anmelden", login, is_needed=True)
 # Vier Teile, die unabhängig voneinander auf eigenen Rechnern laufen.
 if sys.argv[2] == "Seiten":
@@ -1291,6 +1394,13 @@ elif sys.argv[2] == "Entdecken":
     d.check("Folge ohne Quelle", catalog_missing)
     d.check("Wieder ausschalten", catalog_away)
     d.check("Neue Version laden", update)
+elif sys.argv[2] == "Addons":
+    d.check("Add-on und Plugins eintragen", addons_enter)
+    d.check("Listen auf der Startseite", addons_home)
+    d.check("Suchen, Quelle wählen, abspielen", addons_play)
+    d.check("Link aus einem Plugin", addons_plugin)
+    d.check("Serie aus einem Add-on", addons_series)
+    d.check("Keine Anmeldung geht hinaus", addons_secret)
 elif sys.argv[2] == "Folgen":
     d.check("Seitenfenster beim Film", panel_film)
     d.check("Seitenfenster bei der Serie", panel_series)

@@ -226,7 +226,7 @@ class AddonTest {
             }
             """,
         ).single()
-        assertEquals(listOf("Der & Film", "https://datei.example/1.mkv", "1080p"), listOf(stream.text("title"), stream.text("url"), stream.text("quality")))
+        assertEquals(listOf("Der & Film", "https://datei.example/1.mkv", "1080p"), listOf(stream.string("title"), stream.string("url"), stream.string("quality")))
         assertEquals(1, asked.count { "POST /api" in it && "weg=%2Fd%2F1" in it })
     }
 
@@ -237,7 +237,7 @@ class AddonTest {
             "new TextDecoder().decode(new TextEncoder().encode('Grüße 😀'))" to "Grüße 😀", "Buffer.from('SGFsbG8=', 'base64').toString()" to "Hallo", "require('crypto-js').MD5('a').toString()" to "0cc175b9c0f1b6a831c399e269772661",
             "(() => { const C = require('crypto-js'); return C.AES.decrypt(C.AES.encrypt('geheim', 'wort').toString(), 'wort').toString(C.enc.Utf8); })()" to "geheim",
             "new Promise((done) => setTimeout(() => done('fertig'), 30))" to "fertig", "typeof __host" to "undefined", "SCRAPER_ID" to "demo",
-        )) assertEquals(code, expected, run("module.exports.getStreams = async () => [{ url: 'x', title: String(await ($code)) }];").single().text("title"))
+        )) assertEquals(code, expected, run("module.exports.getStreams = async () => [{ url: 'x', title: String(await ($code)) }];").single().string("title"))
     }
 
     @Test

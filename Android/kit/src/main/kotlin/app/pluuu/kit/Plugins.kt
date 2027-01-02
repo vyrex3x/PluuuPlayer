@@ -62,14 +62,14 @@ data class PluginRepo(val url: String, val name: String, val version: String? = 
             val entries = if (json is JsonArray) json.filterIsInstance<JsonObject>() else json.each("scrapers")
             val found = entries.mapNotNull { entry ->
                 // Skripte kommen nur über eine verschlüsselte Verbindung, sonst könnte sie jemand unterwegs austauschen.
-                val file = entry.text("filename")?.let(base::resolve)?.takeIf { it.isHttps || AddonLibrary.isNear(it.host) } ?: return@mapNotNull null
-                val id = entry.text("id") ?: return@mapNotNull null
+                val file = entry.string("filename")?.let(base::resolve)?.takeIf { it.isHttps || AddonLibrary.isNear(it.host) } ?: return@mapNotNull null
+                val id = entry.string("id") ?: return@mapNotNull null
                 Plugin(
-                    id, entry.text("name") ?: id, entry.text("description"), entry.text("version"), file.toString(), entry.web("logo"), entry.texts("supportedTypes") ?: listOf("movie", "tv"), entry.texts("contentLanguage").orEmpty(),
+                    id, entry.string("name") ?: id, entry.string("description"), entry.string("version"), file.toString(), entry.web("logo"), entry.texts("supportedTypes") ?: listOf("movie", "tv"), entry.texts("contentLanguage").orEmpty(),
                     isOn = (entry.child("enabled") == null || entry.flag("enabled")) && "android" !in entry.texts("disabledPlatforms").orEmpty(),
                 )
             }.distinctBy { it.id }
-            return if (found.isEmpty()) null else PluginRepo(url, json.text("name") ?: base.host, json.text("version"), found)
+            return if (found.isEmpty()) null else PluginRepo(url, json.string("name") ?: base.host, json.string("version"), found)
         }
     }
 }
@@ -122,12 +122,12 @@ internal suspend fun AddonLibrary.askPlugins(ask: PluginAsk): List<Pair<String, 
 
 /** Bringt den Fund eines Plugins in die Form eines Add-ons. */
 private fun stream(found: JsonObject): JsonElement = buildJsonObject {
-    val (quality, size) = found.text("quality") to found.text("size")
-    val name = found.text("name")
+    val (quality, size) = found.string("quality") to found.string("size")
+    val name = found.string("name")
     put("name", if (quality != null && name?.contains(quality, ignoreCase = true) != true) listOfNotNull(name, quality).joinToString(" ") else name)
-    put("title", listOfNotNull(found.text("title") ?: found.text("description"), size).joinToString("\n"))
-    put("url", found.text("url"))
-    put("infoHash", found.text("infoHash"))
+    put("title", listOfNotNull(found.string("title") ?: found.string("description"), size).joinToString("\n"))
+    put("url", found.string("url"))
+    put("infoHash", found.string("infoHash"))
     found.child("subtitles")?.let { put("subtitles", it) }
     putJsonObject("behaviorHints") {
         putJsonObject("proxyHeaders") { found.child("headers")?.let { put("request", it) } }
@@ -208,9 +208,9 @@ class QuickEngine(http: OkHttpClient = SharedHttp, private val stepTime: Long = 
 
     private suspend fun fetch(text: String, mayGoHome: Boolean): String {
         val ask = Json.parseToJsonElement(text)
-        val first = ask.text("url").orEmpty().toHttpUrl()
-        var (url, method) = first to (ask.text("method") ?: "GET")
-        var body: ByteArray? = (ask.child("text") as? JsonPrimitive)?.content?.toByteArray() ?: ask.text("data")?.decodeBase64()?.toByteArray()
+        val first = ask.string("url").orEmpty().toHttpUrl()
+        var (url, method) = first to (ask.string("method") ?: "GET")
+        var body: ByteArray? = (ask.child("text") as? JsonPrimitive)?.content?.toByteArray() ?: ask.string("data")?.decodeBase64()?.toByteArray()
         val headers = (ask.child("headers") as? JsonObject).orEmpty().mapNotNull { (name, value) -> value.asText()?.takeIf { said -> said.none(Char::isISOControl) }?.let { name.lowercase() to it } }.toMap()
         for (hop in 0..10) {
             if (!mayGoHome && AddonLibrary.isNear(url.host)) throw IOException("Diese Adresse ist für Plugins gesperrt.")

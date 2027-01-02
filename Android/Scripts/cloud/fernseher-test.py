@@ -10,7 +10,7 @@ import urllib.request
 from geraet import Device, adb, shell
 
 d = Device(sys.argv[1])
-for port in (8097, 5055, 7878, 8790):
+for port in (8097, 5055, 7878, 8790, 8094):
     adb("reverse", f"tcp:{port}", f"tcp:{port}")
 MENU = ["Start", "Filme", "Serien", "Anime", "Live-TV", "Favoriten", "Ordner", "Erkunden", "Verbinden", "Downloads", "Suche", "Einstellungen"]
 
@@ -594,6 +594,59 @@ d.check("Anmelden mit Quick Connect", login, is_needed=True)
 if sys.argv[2:] == ["Entdecken"]:
     d.check("Schalter und neue Reihen", catalog)
     d.check("Suchen und abspielen", catalog_play)
+    d.finish()
+def addons():
+    """Am Fernseher kommt die Adresse vom Handy, wie bei den Anmeldungen."""
+    area("Einstellungen")
+    d.key("DPAD_RIGHT")
+    walk("DPAD_DOWN", "Add-ons und Plugins", 32)
+    d.key("DPAD_CENTER")
+    d.find("Am bequemsten geht es am Handy", 15)
+    time.sleep(1)
+    d.shot("50 Add-ons")
+    found = d.qr()
+    match = re.fullmatch(r"http://[\d.]+:(\d+)/\?code=(\d{4})", found)
+    assert match, f"Der QR-Code führt zu {found}"
+    adb("forward", "tcp:8765", f"tcp:{match[1]}")
+    page = urllib.request.urlopen(f"http://127.0.0.1:8765/?code={match[2]}").read().decode()
+    assert "An den Fernseher schicken" in page, page
+    def send(address):
+        return urllib.request.urlopen("http://127.0.0.1:8765/", f"code={match[2]}&text={urllib.parse.quote(address, safe='')}".encode()).read().decode()
+    assert "Fertig" not in send("http://beispiel.example/manifest.json"), "Eine unverschlüsselte Adresse wurde angenommen."
+    for name in ("demo", "plugins"):
+        answer = send(f"http://127.0.0.1:8094/{name}/manifest.json")
+        assert "Fertig" in answer, f"Das Handy bekommt {answer}"
+    time.sleep(1)
+    walk("DPAD_DOWN", "Demo-Plugins", 12)
+    d.shot("51 Vom Handy eingetragen")
+
+
+def addons_play():
+    area("Suche")
+    d.key("DPAD_RIGHT")
+    walk("DPAD_UP", "Eingabefeld", 6)
+    d.write("sternen")
+    d.find("Aus deinen Add-ons", 25)
+    walk("DPAD_DOWN", "Sternenstaub", 10)
+    d.shot("52 Suche")
+    d.key("DPAD_CENTER")
+    d.find("Abspielen", 20)
+    time.sleep(1.5)
+    d.shot("53 Film")
+    walk("DPAD_UP", "Abspielen", 4)
+    d.key("DPAD_CENTER")
+    d.find("Demo 4K", 40)
+    time.sleep(1.5)
+    assert focused() == "Demo 4K", f"Ausgewählt ist „{focused()}“."
+    d.shot("54 Quellen")
+    d.key("DPAD_CENTER")
+    d.watch(60)
+    d.shot("55 Player")
+
+
+if sys.argv[2:] == ["Addons"]:
+    d.check("Add-on und Plugins vom Handy", addons)
+    d.check("Suchen und abspielen", addons_play)
     d.finish()
 if sys.argv[2:] == ["Folgen"]:
     d.check("Seitenfenster beim Film", panel_film)

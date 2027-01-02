@@ -58,8 +58,8 @@ class AddonManifest(json: JsonElement?) {
 
     val id: String
     val name: String
-    val version: String? = json.text("version")
-    val about: String? = json.text("description")
+    val version: String? = json.string("version")
+    val about: String? = json.string("description")
     val logo: String? = json.web("logo")
     val catalogs: List<AddonCatalog>
 
@@ -72,17 +72,17 @@ class AddonManifest(json: JsonElement?) {
 
     init {
         val list = json.child("resources") as? JsonArray
-        id = json.text("id") ?: throw AddonException(NO_ADDON)
-        name = json.text("name") ?: throw AddonException(NO_ADDON)
+        id = json.string("id") ?: throw AddonException(NO_ADDON)
+        name = json.string("name") ?: throw AddonException(NO_ADDON)
         if (list == null) throw AddonException(NO_ADDON)
         val (types, prefixes) = json.texts("types") to json.texts("idPrefixes")
-        resources = list.mapNotNull { entry -> (if (entry is JsonObject) entry.text("name") else entry.asText())?.let { Resource(it, entry.texts("types") ?: types, entry.texts("idPrefixes") ?: prefixes) } }
+        resources = list.mapNotNull { entry -> (if (entry is JsonObject) entry.string("name") else entry.asText())?.let { Resource(it, entry.texts("types") ?: types, entry.texts("idPrefixes") ?: prefixes) } }
         catalogs = json.each("catalogs").mapNotNull { entry ->
             // Ältere Add-ons nennen die Angaben in zwei eigenen Listen.
-            val extra = entry.each("extra").filter { it.text("name") != null }
+            val extra = entry.each("extra").filter { it.string("name") != null }
             AddonCatalog(
-                entry.text("type") ?: return@mapNotNull null, entry.text("id") ?: return@mapNotNull null, entry.text("name") ?: name,
-                extra.mapNotNull { it.text("name") } + entry.texts("extraSupported").orEmpty(), extra.filter { it.flag("isRequired") }.mapNotNull { it.text("name") } + entry.texts("extraRequired").orEmpty(),
+                entry.string("type") ?: return@mapNotNull null, entry.string("id") ?: return@mapNotNull null, entry.string("name") ?: name,
+                extra.mapNotNull { it.string("name") } + entry.texts("extraSupported").orEmpty(), extra.filter { it.flag("isRequired") }.mapNotNull { it.string("name") } + entry.texts("extraRequired").orEmpty(),
             )
         }
     }
@@ -179,8 +179,8 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
     suspend fun titles(addon: InstalledAddon, list: AddonCatalog, search: String? = null, skip: Int = 0): List<JellyfinItem> {
         if (skip > 0 && "skip" !in list.takes) return emptyList()
         val extra = listOfNotNull(search?.let { "search=${encoded(it)}" }, if (skip == 0) null else "skip=$skip").joinToString("&")
-        return ask(addon, "catalog", list.type, list.id, extra, 10).each("metas").filter { it.text("id") != null && it.text("name") != null }.map { meta ->
-            val item = describe(meta, meta.text("type") ?: list.type)
+        return ask(addon, "catalog", list.type, list.id, extra, 10).each("metas").filter { it.string("id") != null && it.string("name") != null }.map { meta ->
+            val item = describe(meta, meta.string("type") ?: list.type)
             synchronized(lock) { previews[item.id] = item }
             marked(item)
         }.distinctBy { it.id }
@@ -226,14 +226,14 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
     private val previews = mutableMapOf<String, JellyfinItem>()
 
     private fun describe(meta: JsonElement, type: String): JellyfinItem {
-        val id = meta.text("id")!!
+        val id = meta.string("id")!!
         val numbers = mutableMapOf<String, String?>()
-        (meta.text("imdb_id")?.takeIf(imdb::matches) ?: id.takeIf(imdb::matches))?.let { numbers["Imdb"] = it }
+        (meta.string("imdb_id")?.takeIf(imdb::matches) ?: id.takeIf(imdb::matches))?.let { numbers["Imdb"] = it }
         tmdb(Key(type, id), meta)?.let { numbers["Tmdb"] = it }
         val (poster, background) = meta.web("poster") to meta.web("background")
         val videos = meta.child("videos") as? JsonArray
         return JellyfinItem(
-            id = Key(type, id).id, name = meta.text("name"),
+            id = Key(type, id).id, name = meta.string("name"),
             type = when (type) {
                 "movie" -> "Movie"
                 "series" -> "Series"
@@ -241,11 +241,11 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
                 "tv" -> "Video"
                 else -> if (videos != null && videos.size > 1) "Series" else "Movie"
             },
-            overview = meta.text("description"), genres = meta.texts("genres") ?: meta.texts("genre"), tags = if (type == "anime" || id.startsWith("kitsu:")) listOf("Anime") else null,
-            productionYear = year.find(meta.text("releaseInfo") ?: meta.text("year") ?: meta.text("released") ?: "")?.value?.toInt(), communityRating = meta.text("imdbRating")?.toDoubleOrNull()?.takeIf { it > 0 },
-            runTimeTicks = length(meta.text("runtime"))?.let(Ticks::from),
-            imageTags = poster?.let { if (meta.text("posterShape") == "landscape") mapOf("Primary" to it, "Thumb" to it) else mapOf("Primary" to it) }, backdropImageTags = background?.let(::listOf), providerIds = numbers,
-            remoteTrailers = meta.each("trailers").mapNotNull { it.text("source") }.filter(tube::matches).take(1).map { RemoteTrailer("https://www.youtube.com/watch?v=$it") },
+            overview = meta.string("description"), genres = meta.texts("genres") ?: meta.texts("genre"), tags = if (type == "anime" || id.startsWith("kitsu:")) listOf("Anime") else null,
+            productionYear = year.find(meta.string("releaseInfo") ?: meta.string("year") ?: meta.string("released") ?: "")?.value?.toInt(), communityRating = meta.string("imdbRating")?.toDoubleOrNull()?.takeIf { it > 0 },
+            runTimeTicks = length(meta.string("runtime"))?.let(Ticks::from),
+            imageTags = poster?.let { if (meta.string("posterShape") == "landscape") mapOf("Primary" to it, "Thumb" to it) else mapOf("Primary" to it) }, backdropImageTags = background?.let(::listOf), providerIds = numbers,
+            remoteTrailers = meta.each("trailers").mapNotNull { it.string("source") }.filter(tube::matches).take(1).map { RemoteTrailer("https://www.youtube.com/watch?v=$it") },
         )
     }
 
@@ -254,7 +254,7 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
         var failure: AddonException? = null
         for (addon in active.filter { it.manifest.serves("meta", key.type, key.meta) }) {
             try {
-                ask(addon, "meta", key.type, key.meta, "", 30).child("meta")?.takeIf { it.text("id") != null && it.text("name") != null }?.let { return it }
+                ask(addon, "meta", key.type, key.meta, "", 30).child("meta")?.takeIf { it.string("id") != null && it.string("name") != null }?.let { return it }
             } catch (error: AddonException) {
                 failure = error
             }
@@ -265,7 +265,7 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
 
     private fun known(key: Key): JellyfinItem? = synchronized(lock) { previews[key.id] ?: store[key.id]?.item }
 
-    private suspend fun whole(key: Key): JellyfinItem {
+    private suspend fun wholeOf(key: Key): JellyfinItem {
         if (key.video != null) return episodesOf(key).firstOrNull { it.id == key.id } ?: marks[key.id]?.item ?: throw JellyfinException.http(404)
         val title = key.title
         // Die Kennung bleibt, wie sie in der Liste stand, auch wenn das Add-on sie in der Beschreibung anders schreibt.
@@ -279,14 +279,14 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
         val series = describe(meta, key.type)
         val today = LocalDate.now(ZoneOffset.UTC).toString()
         return meta.each("videos").mapIndexedNotNull { place, video ->
-            val id = video.text("id") ?: return@mapIndexedNotNull null
-            val released = video.text("released")
+            val id = video.string("id") ?: return@mapIndexedNotNull null
+            val released = video.string("released")
             if (released != null && released.length >= 10 && released.take(10) > today) return@mapIndexedNotNull null
-            val season = video.number("season") ?: 1
+            val season = video.whole("season") ?: 1
             JellyfinItem(
-                id = Key(key.type, key.meta, id).id, type = "Episode", name = video.text("name") ?: video.text("title") ?: "Folge ${video.number("episode") ?: (place + 1)}",
-                indexNumber = video.number("episode") ?: video.number("number") ?: (place + 1), parentIndexNumber = season, overview = video.text("overview") ?: video.text("description"),
-                seriesId = title.id, seriesName = series.name, seasonId = title.copy(season = season).id, runTimeTicks = length(video.text("runtime"))?.let(Ticks::from) ?: series.runTimeTicks,
+                id = Key(key.type, key.meta, id).id, type = "Episode", name = video.string("name") ?: video.string("title") ?: "Folge ${video.whole("episode") ?: (place + 1)}",
+                indexNumber = video.whole("episode") ?: video.whole("number") ?: (place + 1), parentIndexNumber = season, overview = video.string("overview") ?: video.string("description"),
+                seriesId = title.id, seriesName = series.name, seasonId = title.copy(season = season).id, runTimeTicks = length(video.string("runtime"))?.let(Ticks::from) ?: series.runTimeTicks,
                 imageTags = video.web("thumbnail")?.let { mapOf("Primary" to it) }, seriesPrimaryImageTag = series.imageTags?.get("Primary"), parentBackdropItemId = series.backdropImageTags?.let { title.id },
                 parentBackdropImageTags = series.backdropImageTags, productionYear = released?.take(4)?.toIntOrNull(), tags = series.tags,
             )
@@ -316,7 +316,7 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
     }
 
     private suspend fun change(id: String, change: (AddonMark) -> AddonMark) {
-        val known = marks[id] ?: AddonMark(item = whole(Key.read(id) ?: throw JellyfinException.http(404)).copy(userData = null, overview = null))
+        val known = marks[id] ?: AddonMark(item = wholeOf(Key.read(id) ?: throw JellyfinException.http(404)).copy(userData = null, overview = null))
         synchronized(lock) {
             val next = change(store[id] ?: known).copy(date = System.currentTimeMillis())
             store = if (next.position == 0.0 && !next.isPlayed && !next.isFavorite) store - id else store + (id to next)
@@ -357,7 +357,7 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
         val found = mutableListOf<JellyfinMediaSource>()
         for ((name, streams) in answers + ("Direkt" to included.each("streams")) + plugged.await()) for (stream in streams) {
             val url = stream.web("url")
-            if (url != null) found += file(stream, url, name, "$video\n${found.size}", length) else if (stream.text("infoHash") != null) torrents++
+            if (url != null) found += file(stream, url, name, "$video\n${found.size}", length) else if (stream.string("infoHash") != null) torrents++
         }
         if (found.isEmpty()) throw JellyfinException.notPlayable(
             when {
@@ -380,28 +380,28 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
         val hints = stream.child("behaviorHints")
         fun lines(text: String?) = text.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
         // Der Name ist oft auf mehrere kurze Zeilen verteilt, etwa „Anbieter“ und „4K“.
-        val name = mutableListOf(lines(stream.text("name")).joinToString(" ").ifEmpty { addon })
-        name += (lines(stream.text("title")) + lines(stream.text("description"))).distinct()
-        hints.text("filename")?.let { file -> if (name.none { it.contains(file, ignoreCase = true) }) name += file }
+        val name = mutableListOf(lines(stream.string("name")).joinToString(" ").ifEmpty { addon })
+        name += (lines(stream.string("title")) + lines(stream.string("description"))).distinct()
+        hints.string("filename")?.let { file -> if (name.none { it.contains(file, ignoreCase = true) }) name += file }
         if (name.none { it.contains(addon, ignoreCase = true) }) name += addon
         // Ein Zeilenumbruch könnte weitere Kopfzeilen einschmuggeln.
         val headers = (hints.child("proxyHeaders").child("request") as? JsonObject)?.mapNotNull { (header, value) -> value.asText()?.takeIf { text -> plainHeader.matches(header) && text.none(Char::isISOControl) }?.let { header to it } }.orEmpty().toMap()
         return JellyfinMediaSource(
             id = FILE + "$url\n$place".encodeUtf8().sha256().hex().take(24), name = name.joinToString("\n"), path = url, protocol = "Http", isRemote = true, supportsDirectPlay = true, supportsTranscoding = false,
-            requiredHttpHeaders = headers, size = hints.text("videoSize")?.toLongOrNull(), runTimeTicks = length?.let(Ticks::from), mediaStreams = texts(stream.each("subtitles"), 10),
+            requiredHttpHeaders = headers, size = hints.string("videoSize")?.toLongOrNull(), runTimeTicks = length?.let(Ticks::from), mediaStreams = texts(stream.each("subtitles"), 10),
         )
     }
 
     private fun texts(entries: List<JsonElement>, limit: Int) = entries.filter { it.web("url") != null }.take(limit).map { entry ->
         val url = entry.web("url")!!
         val format = url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "").lowercase()
-        JellyfinStream(type = "Subtitle", isExternal = true, deliveryUrl = url, language = entry.text("lang"), codec = if (format in setOf("vtt", "ass", "ssa")) format else "srt", title = "Add-on")
+        JellyfinStream(type = "Subtitle", isExternal = true, deliveryUrl = url, language = entry.string("lang"), codec = if (format in setOf("vtt", "ass", "ssa")) format else "srt", title = "Add-on")
     }
 
     /** Untertitel aus Add-ons. Sie nennen oft hundert, die App nimmt je Sprache die ersten zwei. Auf sie wartet der Film nicht lange. */
     private suspend fun subtitles(type: String, video: String): List<JellyfinStream> = coroutineScope {
         val all = active.filter { it.manifest.serves("subtitles", type, video) }.map { addon -> async { quietly { ask(addon, "subtitles", type, video, "", 30, 5).each("subtitles") }.orEmpty() } }.awaitAll().flatten()
-        languages.distinct().take(3).flatMap { language -> texts(all.filter { VersionInfo.languageCode(it.text("lang")) == language }, 2) }
+        languages.distinct().take(3).flatMap { language -> texts(all.filter { VersionInfo.languageCode(it.string("lang")) == language }, 2) }
     }
 
     /**
@@ -411,7 +411,7 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
     suspend fun sources(item: JellyfinItem, series: JellyfinItem? = null): List<JellyfinMediaSource> {
         fun number(of: JellyfinItem?, database: String) = of?.providerIds.orEmpty().entries.firstOrNull { it.key.equals(database, ignoreCase = true) }?.value?.takeIf { it.isNotEmpty() }
         // Plugins suchen nach der Nummer bei TMDB. Kennt Jellyfin sie nicht, hilft vielleicht ein Add-on.
-        suspend fun tmdb(of: JellyfinItem?, type: String, id: String) = number(of, "Tmdb") ?: metaOf(Key(type, id)).text("moviedb_id")
+        suspend fun tmdb(of: JellyfinItem?, type: String, id: String) = number(of, "Tmdb") ?: metaOf(Key(type, id)).string("moviedb_id")
         number(item, "Imdb")?.takeIf { item.kind == ItemKind.Movie && imdb.matches(it) }?.let { id ->
             return sources("movie", id, item.runtimeSeconds, null) { tmdb(item, "movie", id)?.let { PluginAsk(it, true) } }
         }
@@ -421,21 +421,21 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
         return sources("series", "$show:$season:$episode", item.runtimeSeconds, null) { tmdb(series, "series", show)?.let { PluginAsk(it, false, season, episode) } }
     }
 
-    private fun tmdb(key: Key, meta: JsonElement?): String? = (if (key.meta.startsWith("tmdb:")) key.meta.substringAfterLast(':') else meta.text("moviedb_id"))?.takeIf { id -> id.isNotEmpty() && id.all { it in '0'..'9' } }
+    private fun tmdb(key: Key, meta: JsonElement?): String? = (if (key.meta.startsWith("tmdb:")) key.meta.substringAfterLast(':') else meta.string("moviedb_id"))?.takeIf { id -> id.isNotEmpty() && id.all { it in '0'..'9' } }
 
     private suspend fun sources(key: Key): List<JellyfinMediaSource> {
         if (key.video != null) {
             val series = metaOf(key.title)
-            val entry = series.each("videos").firstOrNull { it.text("id") == key.video }
+            val entry = series.each("videos").firstOrNull { it.string("id") == key.video }
             return sources(key.type, key.video, null, entry) {
-                val (show, season, number) = Triple(tmdb(key, series), entry.number("season"), entry.number("episode") ?: entry.number("number"))
+                val (show, season, number) = Triple(tmdb(key, series), entry.whole("season"), entry.whole("episode") ?: entry.whole("number"))
                 if (show == null || season == null || number == null) null else PluginAsk(show, false, season, number)
             }
         }
         val meta = metaOf(key)
         // Manche Filme haben eine eigene Kennung für die Quellen.
-        val id = meta.child("behaviorHints").text("defaultVideoId") ?: key.meta
-        return sources(key.type, id, length(meta.text("runtime")), meta.each("videos").firstOrNull { it.text("id") == id } ?: meta) { if (key.type == "movie") tmdb(key, meta)?.let { PluginAsk(it, true) } else null }
+        val id = meta.child("behaviorHints").string("defaultVideoId") ?: key.meta
+        return sources(key.type, id, length(meta.string("runtime")), meta.each("videos").firstOrNull { it.string("id") == id } ?: meta) { if (key.type == "movie") tmdb(key, meta)?.let { PluginAsk(it, true) } else null }
     }
 
     // Antworten wie von Jellyfin
@@ -448,8 +448,8 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
         var sent: JsonElement? = null
         if (body != null && (path.endsWith("/PlaybackInfo") || path.startsWith("/Sessions/Playing"))) {
             sent = Json.parseToJsonElement(body)
-            id = id ?: sent.text("ItemId")?.takeIf(::owns)
-            val file = sent.text("MediaSourceId")?.takeIf { path.endsWith("/PlaybackInfo") && ownsFile(it) }
+            id = id ?: sent.string("ItemId")?.takeIf(::owns)
+            val file = sent.string("MediaSourceId")?.takeIf { path.endsWith("/PlaybackInfo") && ownsFile(it) }
             if (file != null) {
                 synchronized(lock) { files[file] }?.let { return text(PlaybackInfoResponse(it, "addon")) }
                 // Die Auswahl stammt von vor dem Neustart. Dann zählt der Titel.
@@ -460,7 +460,7 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
         return try {
             when {
                 parts.size == 3 && parts[2] == "PlaybackInfo" -> text(PlaybackInfoResponse(sources(key), "addon"))
-                parts.size == 2 && parts[0] == "Items" -> text(whole(key))
+                parts.size == 2 && parts[0] == "Items" -> text(wholeOf(key))
                 parts.size == 3 && parts[0] == "Items" && parts[2] in setOf("Ancestors", "SpecialFeatures", "LocalTrailers") -> "[]"
                 parts.size == 3 && parts[0] == "Shows" && parts[2] == "Seasons" -> page(seasonsOf(key, episodesOf(key)))
                 parts.size == 3 && parts[0] == "Shows" && parts[2] == "Episodes" -> {
@@ -473,9 +473,9 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
                     val all = episodesOf(key)
                     page(listOfNotNull(all.firstOrNull { it.resumeSeconds > 0 } ?: all.getOrNull(all.indexOfLast { it.isPlayed } + 1)))
                 }
-                path == "/Items" -> page(asked("ids")?.split(',')?.mapNotNull(Key::read)?.map { whole(it) } ?: episodesOf(key))
+                path == "/Items" -> page(asked("ids")?.split(',')?.mapNotNull(Key::read)?.map { wholeOf(it) } ?: episodesOf(key))
                 parts[0] == "Sessions" -> {
-                    if (parts.lastOrNull() == "Progress" || parts.lastOrNull() == "Stopped") watched(key.id, Ticks.seconds(sent.text("PositionTicks")?.toLongOrNull() ?: 0))
+                    if (parts.lastOrNull() == "Progress" || parts.lastOrNull() == "Stopped") watched(key.id, Ticks.seconds(sent.string("PositionTicks")?.toLongOrNull() ?: 0))
                     "{}"
                 }
                 parts[0] == "UserPlayedItems" -> {
@@ -599,11 +599,11 @@ class AddonLibrary(http: OkHttpClient = SharedHttp, internal val engine: PluginE
 
 internal fun JsonElement?.asText(): String? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull && (it.isString || it.content.toDoubleOrNull() != null) }?.content?.ifEmpty { null }
 internal fun JsonElement?.child(name: String): JsonElement? = (this as? JsonObject)?.get(name)?.takeIf { it !is JsonNull }
-internal fun JsonElement?.text(name: String): String? = child(name).asText()
-internal fun JsonElement?.number(name: String): Int? = text(name)?.toIntOrNull()
+internal fun JsonElement?.string(name: String): String? = child(name).asText()
+internal fun JsonElement?.whole(name: String): Int? = string(name)?.toIntOrNull()
 internal fun JsonElement?.flag(name: String): Boolean = (child(name) as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true
 internal fun JsonElement?.texts(name: String): List<String>? = (child(name) as? JsonArray)?.mapNotNull { it.asText() }
 internal fun JsonElement?.each(name: String): List<JsonElement> = (child(name) as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
 
 /** Nur Adressen im Netz, nichts anderes. */
-internal fun JsonElement?.web(name: String): String? = text(name)?.takeIf { it.toHttpUrlOrNull() != null }
+internal fun JsonElement?.web(name: String): String? = string(name)?.takeIf { it.toHttpUrlOrNull() != null }
